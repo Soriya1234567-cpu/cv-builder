@@ -41,6 +41,7 @@ jobs:
 
     env:
       DATABASE_URL: postgresql://cvbuilder:cvbuilder_dev_password@localhost:5432/cvbuilder_test?schema=public
+      DIRECT_URL: postgresql://cvbuilder:cvbuilder_dev_password@localhost:5432/cvbuilder_test?schema=public
       REDIS_URL: redis://localhost:6379
 
     steps:
