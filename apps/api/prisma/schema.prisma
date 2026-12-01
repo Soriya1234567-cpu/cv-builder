@@ -1,0 +1,521 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  // For Supabase connection pooling (PgBouncer), add DIRECT_URL to .env and uncomment:
+  // directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum VerificationTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum ResumeStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum ResumeSectionType {
+  SUMMARY
+  WORK
+  EDUCATION
+  SKILLS
+  PROJECTS
+  CERTIFICATIONS
+  LANGUAGES
+  AWARDS
+  CUSTOM
+}
+
+enum PaymentProvider {
+  KHQR
+  MANUAL
+  STRIPE
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+  EXPIRED
+}
+
+enum PaymentPurpose {
+  SUBSCRIPTION
+  TEMPLATE_PURCHASE
+  EXPORT_PURCHASE
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  EXPIRED
+  PAST_DUE
+}
+
+enum InvoiceStatus {
+  ISSUED
+  PAID
+  VOID
+}
+
+enum ExportFormat {
+  PDF
+  DOCX
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  passwordHash    String?
+  googleId        String?   @unique
+  role            UserRole  @default(USER)
+  emailVerifiedAt DateTime?
+  deletedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  profile            Profile?
+  sessions           Session[]
+  verificationTokens VerificationToken[]
+  resumes            Resume[]
+  payments           Payment[]
+  subscriptions      Subscription[]
+  invoices           Invoice[]
+  downloads          Download[]
+  auditLogs          AuditLog[]
+
+  @@index([role])
+  @@index([deletedAt])
+}
+
+model Session {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model VerificationToken {
+  id        String                @id @default(cuid())
+  userId    String
+  email     String
+  tokenHash String                @unique
+  type      VerificationTokenType
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime              @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@index([expiresAt])
+}
+
+model Profile {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  fullName        String
+  email           String?
+  phone           String?
+  location        String?
+  headline        String?
+  summary         String?
+  photoUrl        String?
+  preferredLocale String   @default("en")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Resume {
+  id                String       @id @default(cuid())
+  userId            String?
+  guestTokenHash    String?
+  templateId        String?
+  templateVersionId String?
+  title             String       @default("Untitled Resume")
+  locale            String       @default("en")
+  status            ResumeStatus @default(DRAFT)
+  themeConfig       Json?
+  lastAutosavedAt   DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  user            User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  template        Template?        @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  templateVersion TemplateVersion? @relation(fields: [templateVersionId], references: [id], onDelete: SetNull)
+
+  versions       ResumeVersion[]
+  sections       ResumeSection[]
+  workItems      WorkExperience[]
+  educationItems Education[]
+  skills         Skill[]
+  projects       Project[]
+  certifications Certification[]
+  languages      Language[]
+  payments       Payment[]
+  downloads      Download[]
+
+  @@index([userId, status])
+  @@index([guestTokenHash])
+  @@index([templateId])
+}
+
+model ResumeVersion {
+  id            String   @id @default(cuid())
+  resumeId      String
+  versionNumber Int
+  label         String?
+  contentJson   Json
+  themeConfig   Json?
+  createdAt     DateTime @default(now())
+
+  resume    Resume     @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  downloads Download[]
+
+  @@unique([resumeId, versionNumber])
+  @@index([resumeId, createdAt])
+}
+
+model ResumeSection {
+  id         String            @id @default(cuid())
+  resumeId   String
+  type       ResumeSectionType
+  title      String
+  sortOrder  Int               @default(0)
+  isVisible  Boolean           @default(true)
+  customData Json?
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  resume         Resume           @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  workItems      WorkExperience[]
+  educationItems Education[]
+  skills         Skill[]
+  projects       Project[]
+  certifications Certification[]
+  languages      Language[]
+
+  @@index([resumeId, sortOrder])
+}
+
+model WorkExperience {
+  id          String    @id @default(cuid())
+  resumeId    String
+  sectionId   String?
+  company     String
+  position    String
+  location    String?
+  startDate   DateTime?
+  endDate     DateTime?
+  isCurrent   Boolean   @default(false)
+  description String?
+  highlights  String[]
+  sortOrder   Int       @default(0)
+  isVisible   Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  resume  Resume         @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  section ResumeSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+
+  @@index([resumeId, sortOrder])
+}
+
+model Education {
+  id           String    @id @default(cuid())
+  resumeId     String
+  sectionId    String?
+  institution  String
+  degree       String?
+  fieldOfStudy String?
+  location     String?
+  startDate    DateTime?
+  endDate      DateTime?
+  isCurrent    Boolean   @default(false)
+  gpa          String?
+  description  String?
+  sortOrder    Int       @default(0)
+  isVisible    Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  resume  Resume         @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  section ResumeSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+
+  @@index([resumeId, sortOrder])
+}
+
+model Skill {
+  id        String   @id @default(cuid())
+  resumeId  String
+  sectionId String?
+  name      String
+  category  String?
+  level     String?
+  sortOrder Int      @default(0)
+  isVisible Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  resume  Resume         @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  section ResumeSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+
+  @@index([resumeId, sortOrder])
+}
+
+model Project {
+  id          String    @id @default(cuid())
+  resumeId    String
+  sectionId   String?
+  name        String
+  role        String?
+  url         String?
+  startDate   DateTime?
+  endDate     DateTime?
+  description String?
+  highlights  String[]
+  sortOrder   Int       @default(0)
+  isVisible   Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  resume  Resume         @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  section ResumeSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+
+  @@index([resumeId, sortOrder])
+}
+
+model Certification {
+  id            String    @id @default(cuid())
+  resumeId      String
+  sectionId     String?
+  name          String
+  issuer        String?
+  issueDate     DateTime?
+  expiryDate    DateTime?
+  credentialId  String?
+  credentialUrl String?
+  sortOrder     Int       @default(0)
+  isVisible     Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  resume  Resume         @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  section ResumeSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+
+  @@index([resumeId, sortOrder])
+}
+
+model Language {
+  id          String   @id @default(cuid())
+  resumeId    String
+  sectionId   String?
+  name        String
+  proficiency String?
+  sortOrder   Int      @default(0)
+  isVisible   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  resume  Resume         @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  section ResumeSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+
+  @@index([resumeId, sortOrder])
+}
+
+model TemplateCategory {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  nameEn    String
+  nameKm    String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  templates Template[]
+}
+
+model TemplateTag {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  nameEn    String
+  nameKm    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  templates Template[]
+}
+
+model Template {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  nameEn        String
+  nameKm        String?
+  descriptionEn String?
+  descriptionKm String?
+  categoryId    String?
+  isPremium     Boolean  @default(false)
+  isPublished   Boolean  @default(false)
+  supportsKhmer Boolean  @default(true)
+  thumbnailUrl  String?
+  previewConfig Json?
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  category TemplateCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  tags     TemplateTag[]
+  versions TemplateVersion[]
+  resumes  Resume[]
+  payments Payment[]
+
+  @@index([categoryId])
+  @@index([isPublished, isPremium])
+}
+
+model TemplateVersion {
+  id            String    @id @default(cuid())
+  templateId    String
+  version       String
+  schemaVersion String    @default("1.0")
+  engineKey     String
+  layoutConfig  Json
+  cssStyles     String?
+  isActive      Boolean   @default(true)
+  publishedAt   DateTime?
+  createdAt     DateTime  @default(now())
+
+  template  Template   @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  resumes   Resume[]
+  downloads Download[]
+
+  @@unique([templateId, version])
+  @@index([templateId, isActive])
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  userId             String
+  planCode           String
+  status             SubscriptionStatus @default(ACTIVE)
+  provider           PaymentProvider    @default(KHQR)
+  externalRef        String?
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  canceledAt         DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments Payment[]
+
+  @@index([userId, status])
+}
+
+model Payment {
+  id             String          @id @default(cuid())
+  userId         String
+  subscriptionId String?
+  resumeId       String?
+  templateId     String?
+  provider       PaymentProvider @default(KHQR)
+  providerTxnId  String?         @unique
+  amountCents    Int
+  currency       String          @default("USD")
+  status         PaymentStatus   @default(PENDING)
+  purpose        PaymentPurpose
+  khqrPayload    String?
+  metadata       Json?
+  paidAt         DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  resume       Resume?       @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+  template     Template?     @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  invoice      Invoice?
+
+  @@index([userId, status])
+  @@index([createdAt])
+}
+
+model Invoice {
+  id            String        @id @default(cuid())
+  userId        String
+  paymentId     String        @unique
+  invoiceNumber String        @unique
+  amountCents   Int
+  currency      String        @default("USD")
+  status        InvoiceStatus @default(ISSUED)
+  pdfUrl        String?
+  issuedAt      DateTime      @default(now())
+  createdAt     DateTime      @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Download {
+  id                String       @id @default(cuid())
+  userId            String?
+  resumeId          String
+  resumeVersionId   String?
+  templateVersionId String?
+  format            ExportFormat @default(PDF)
+  fileUrl           String?
+  fileSizeBytes     Int?
+  watermarked       Boolean      @default(false)
+  ipAddress         String?
+  createdAt         DateTime     @default(now())
+
+  user            User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  resume          Resume           @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  resumeVersion   ResumeVersion?   @relation(fields: [resumeVersionId], references: [id], onDelete: SetNull)
+  templateVersion TemplateVersion? @relation(fields: [templateVersionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([resumeId])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  action      String
+  entityType  String
+  entityId    String?
+  metadata    Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([actorUserId, createdAt])
+  @@index([entityType, entityId])
+}
