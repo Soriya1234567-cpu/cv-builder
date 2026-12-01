@@ -56,11 +56,22 @@ jobs:
       - name: Install dependencies
         run: npm ci --if-present || npm install
 
+      - name: Generate Prisma client
+        if: hashFiles('apps/api/prisma/schema.prisma') != ''
+        run: |
+          if npx --no-install prisma --version >/dev/null 2>&1; then
+            npx prisma generate --schema=apps/api/prisma/schema.prisma
+          fi
+
       - name: Lint
         run: npm run lint
 
       - name: Typecheck
         run: npm run typecheck
+
+      - name: Apply database migrations
+        if: hashFiles('apps/api/prisma/migrations/**') != ''
+        run: npx prisma migrate deploy --schema=apps/api/prisma/schema.prisma
 
       - name: Test
         run: npm run test
