@@ -1,0 +1,23 @@
+{
+    "name":  "cv-builder",
+    "private":  true,
+    "workspaces":  [
+                       "apps/*",
+                       "packages/*"
+                   ],
+    "scripts":  {
+                    "dev":  "turbo run dev",
+                    "build":  "turbo run build",
+                    "lint":  "turbo run lint",
+                    "typecheck":  "turbo run typecheck",
+                    "test":  "turbo run test"
+                },
+    "devDependencies":  {
+                            "turbo":  "^2.5.0",
+                            "typescript":  "^5.8.2"
+                        },
+    "engines":  {
+                    "node":  "\u003e=20.0.0"
+                },
+    "packageManager":  "npm@11.19.0"
+}

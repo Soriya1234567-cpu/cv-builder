@@ -1,0 +1,22 @@
+# Base image for Playwright/Chromium A4 PDF rendering workers (Sprint 6+)
+# Includes Khmer font support packages for accurate Unicode shaping.
+FROM mcr.microsoft.com/playwright:v1.52.0-noble
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    fonts-khmeros \
+    fonts-noto-core \
+    fontconfig \
+    && fc-cache -fv \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY package.json package-lock.json* turbo.json tsconfig.base.json ./
+COPY packages/pdf ./packages/pdf
+COPY packages/template-engine ./packages/template-engine
+COPY packages/resume-schema ./packages/resume-schema
+COPY packages/types ./packages/types
+
+RUN npm install --workspace=@cv-builder/pdf --include-workspace-root
+
+ENV NODE_ENV=production
+CMD ["node", "packages/pdf/dist/index.js"]
