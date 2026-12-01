@@ -220,10 +220,11 @@ describe('ResumesService', () => {
     );
   });
 
-  it('saves immutable snapshots and restores earlier versions into a fresh working draft', async () => {
+  it('saves immutable snapshots and restores earlier versions including locale into a fresh working draft', async () => {
     const { service, state } = createHarness();
-    const v1Doc = createEmptyResumeDocument('en');
+    const v1Doc = createEmptyResumeDocument('km');
     v1Doc.summary = 'Original v1 summary';
+    state.resume.locale = 'km';
     state.versions[0]!.contentJson = v1Doc;
 
     const snapshot = await service.saveVersion('user_1', 'res_1', 'Before rewrite', {});
@@ -232,10 +233,13 @@ describe('ResumesService', () => {
     const v2Doc = createEmptyResumeDocument('en');
     v2Doc.summary = 'Rewritten summary';
     await service.autosave('user_1', 'res_1', {
+      locale: 'en',
       document: v2Doc as unknown as Record<string, unknown>,
     });
 
     const restored = await service.restoreVersion('user_1', 'res_1', snapshot.id, {});
+    assert.equal(restored.locale, 'km');
+    assert.equal(restored.document.locale, 'km');
     assert.equal(restored.document.summary, 'Original v1 summary');
     assert.equal(state.auditActions.includes('RESUME_VERSION_RESTORED'), true);
   });

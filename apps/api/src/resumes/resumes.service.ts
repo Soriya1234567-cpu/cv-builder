@@ -648,6 +648,7 @@ export class ResumesService {
       await tx.resume.update({
         where: { id: resumeId },
         data: {
+          locale: restoredDoc.locale,
           themeConfig: restoredTheme as unknown as Prisma.InputJsonValue,
           lastAutosavedAt: new Date(),
         },
