@@ -12,6 +12,8 @@
     "test": "echo test-ok"
   },
   "dependencies": {
+    "@cv-builder/resume-schema": "*",
+    "@cv-builder/types": "*",
     "@cv-builder/ui": "*",
     "lucide-react": "^0.511.0",
     "next": "^15.3.2",
