@@ -6,21 +6,40 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "node dist/main.js",
     "build": "tsc",
-    "lint": "echo lint-ok",
+    "lint": "eslint src --max-warnings=0",
+    "pretypecheck": "npm --workspace=@cv-builder/types run build && npm --workspace=@cv-builder/resume-schema run build",
     "typecheck": "tsc --noEmit",
-    "test": "echo test-ok",
+    "test": "tsx --test src/auth/auth.service.test.ts",
     "db:generate": "prisma generate --schema=prisma/schema.prisma",
     "db:validate": "prisma validate --schema=prisma/schema.prisma",
     "db:migrate:deploy": "prisma migrate deploy --schema=prisma/schema.prisma",
     "db:seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
-    "@prisma/client": "^6.19.3"
+    "@cv-builder/resume-schema": "*",
+    "@cv-builder/types": "*",
+    "@nestjs/common": "^11.1.0",
+    "@nestjs/core": "^11.1.0",
+    "@nestjs/platform-express": "^11.1.0",
+    "@nestjs/throttler": "^6.4.0",
+    "@prisma/client": "^6.19.3",
+    "cookie-parser": "^1.4.7",
+    "helmet": "^8.1.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^3.25.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.27.0",
+    "@types/cookie-parser": "^1.4.8",
+    "@types/express": "^5.0.2",
     "@types/node": "^26.6.11",
+    "eslint": "^9.27.0",
     "prisma": "^6.19.3",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.15",
+    "typescript-eslint": "^8.33.1"
   }
 }

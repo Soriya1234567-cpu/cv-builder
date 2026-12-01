@@ -1,1 +1,4 @@
-export const workspaceName = '@cv-builder/api';
+export { AppModule } from './app.module.js';
+export { createApiApp } from './main.js';
+export { AuthService } from './auth/auth.service.js';
+export { GuestDraftService } from './resumes/guest-draft.service.js';

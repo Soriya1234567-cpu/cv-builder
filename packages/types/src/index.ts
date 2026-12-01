@@ -1,1 +1,1 @@
-export const workspaceName = '@cv-builder/types';
+export * from './auth.js';

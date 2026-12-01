@@ -1,1 +1,1 @@
-export const workspaceName = '@cv-builder/resume-schema';
+export * from './schema.js';
