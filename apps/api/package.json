@@ -12,7 +12,7 @@
     "lint": "eslint src --max-warnings=0",
     "pretypecheck": "npm --workspace=@cv-builder/types run build && npm --workspace=@cv-builder/resume-schema run build",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/auth/auth.service.test.ts src/auth/auth.flows.test.ts src/resumes/guest-draft.service.test.ts src/resumes/resumes.service.test.ts",
+    "test": "tsx --test src/auth/auth.service.test.ts src/auth/auth.flows.test.ts src/resumes/guest-draft.service.test.ts src/resumes/resumes.service.test.ts src/resumes/resumes.qa.test.ts",
     "db:generate": "prisma generate --schema=prisma/schema.prisma",
     "db:validate": "prisma validate --schema=prisma/schema.prisma",
     "db:migrate:deploy": "prisma migrate deploy --schema=prisma/schema.prisma",
