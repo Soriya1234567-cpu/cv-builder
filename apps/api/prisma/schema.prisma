@@ -74,6 +74,13 @@ enum ExportFormat {
   DOCX
 }
 
+enum ExportStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
 model User {
   id              String    @id @default(cuid())
   email           String    @unique
@@ -371,21 +378,29 @@ model TemplateTag {
 }
 
 model Template {
-  id            String   @id @default(cuid())
-  slug          String   @unique
-  nameEn        String
-  nameKm        String?
-  descriptionEn String?
-  descriptionKm String?
-  categoryId    String?
-  isPremium     Boolean  @default(false)
-  isPublished   Boolean  @default(false)
-  supportsKhmer Boolean  @default(true)
-  thumbnailUrl  String?
-  previewConfig Json?
-  sortOrder     Int      @default(0)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id               String   @id @default(cuid())
+  slug             String   @unique
+  nameEn           String
+  nameKm           String?
+  descriptionEn    String?
+  descriptionKm    String?
+  categoryId       String?
+  industry         String   @default("general")
+  jobLevel         String   @default("all")
+  style            String   @default("professional")
+  columns          Int      @default(1)
+  recommendedPages Int      @default(1)
+  isAtsFriendly    Boolean  @default(true)
+  supportsPhoto    Boolean  @default(false)
+  supportsEnglish  Boolean  @default(true)
+  isPremium        Boolean  @default(false)
+  isPublished      Boolean  @default(false)
+  supportsKhmer    Boolean  @default(true)
+  thumbnailUrl     String?
+  previewConfig    Json?
+  sortOrder        Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   category TemplateCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   tags     TemplateTag[]
@@ -394,7 +409,8 @@ model Template {
   payments Payment[]
 
   @@index([categoryId])
-  @@index([isPublished, isPremium])
+  @@index([isPublished, isPremium, isAtsFriendly, columns])
+  @@index([industry, jobLevel])
 }
 
 model TemplateVersion {
@@ -489,10 +505,14 @@ model Download {
   resumeVersionId   String?
   templateVersionId String?
   format            ExportFormat @default(PDF)
+  status            ExportStatus @default(PENDING)
+  jobId             String?
+  errorMessage      String?
   fileUrl           String?
   fileSizeBytes     Int?
   watermarked       Boolean      @default(false)
   ipAddress         String?
+  completedAt       DateTime?
   createdAt         DateTime     @default(now())
 
   user            User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
@@ -502,6 +522,8 @@ model Download {
 
   @@index([userId, createdAt])
   @@index([resumeId])
+  @@index([status])
+  @@index([jobId])
 }
 
 model AuditLog {
