@@ -2,10 +2,12 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module.js';
+import { ExportsModule } from './exports/exports.module.js';
 import { HealthController } from './health.controller.js';
 import { MailerModule } from './mailer/mailer.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ResumesModule } from './resumes/resumes.module.js';
+import { TemplatesModule } from './templates/templates.module.js';
 
 @Module({
   imports: [
@@ -19,6 +21,8 @@ import { ResumesModule } from './resumes/resumes.module.js';
     MailerModule,
     AuthModule,
     ResumesModule,
+    TemplatesModule,
+    ExportsModule,
   ],
   controllers: [HealthController],
   providers: [

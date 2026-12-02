@@ -5,10 +5,28 @@
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
   "scripts": {
     "build": "tsc",
-    "lint": "echo lint-ok",
+    "lint": "eslint src --max-warnings=0",
     "typecheck": "tsc --noEmit",
-    "test": "echo test-ok"
+    "test": "tsx --test src/pdf.test.ts"
+  },
+  "dependencies": {
+    "@cv-builder/resume-schema": "*",
+    "@cv-builder/template-engine": "*",
+    "playwright": "^1.52.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.27.0",
+    "@types/node": "^22.15.18",
+    "eslint": "^9.27.0",
+    "tsx": "^4.23.15",
+    "typescript-eslint": "^8.33.1"
   }
 }
