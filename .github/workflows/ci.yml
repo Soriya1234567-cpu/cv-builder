@@ -70,6 +70,13 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Install Khmer fonts and Playwright Chromium
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-khmeros fonts-noto-core fontconfig
+          fc-cache -fv
+          npx playwright install chromium --with-deps
+
       - name: Apply database migrations
         if: hashFiles('apps/api/prisma/migrations/**') != ''
         run: npx prisma migrate deploy --schema=apps/api/prisma/schema.prisma
