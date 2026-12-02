@@ -20,6 +20,9 @@ export function SiteHeader(): React.JSX.Element {
 
         <nav className="flex items-center gap-2 sm:gap-3" aria-label="Main navigation">
           <Button variant="ghost" size="sm" asChild>
+            <Link href="/templates">{messages.nav.templates}</Link>
+          </Button>
+          <Button variant="ghost" size="sm" asChild>
             <Link href="/builder">{messages.nav.builder}</Link>
           </Button>
           <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">

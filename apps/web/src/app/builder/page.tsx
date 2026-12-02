@@ -3,6 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { Download, LayoutTemplate, Printer } from 'lucide-react';
 import {
   createEmptyResumeDocument,
   DEFAULT_RESUME_THEME_CONFIG,
@@ -11,15 +12,17 @@ import {
   type ResumeDocument,
   type ResumeThemeConfig,
 } from '@cv-builder/resume-schema';
-import type { ResumeVersionSummary } from '@cv-builder/types';
+import { getTemplatePreset, resolveTemplateTheme } from '@cv-builder/template-engine';
+import type { PdfExportJobResponse, ResumeVersionSummary, TemplateCatalogItem } from '@cv-builder/types';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Label } from '@cv-builder/ui';
 import { SectionEditor } from '@/components/builder/section-editors';
 import { SectionNav } from '@/components/builder/section-nav';
 import { ThemeCustomizer } from '@/components/builder/theme-customizer';
 import { ResumePreview } from '@/components/builder/resume-preview';
 import { VersionHistoryPanel } from '@/components/builder/version-history-panel';
+import { TemplateGallery } from '@/components/templates/template-gallery';
 import { useI18n } from '@/i18n/context';
-import { guestDraftApi, resumesApi } from '@/lib/api-client';
+import { exportsApi, guestDraftApi, resumesApi, templatesApi } from '@/lib/api-client';
 import { getOrCreateGuestToken } from '@/lib/guest-draft';
 import {
   getRecoveryKey,
@@ -33,18 +36,23 @@ import {
   moveArrayItem,
   reorderDocumentSections,
 } from '@/lib/resume-helpers';
+import { findTemplateItem, LOCAL_TEMPLATE_CATALOG } from '@/lib/templates-catalog';
 
 type SaveState = 'idle' | 'saving' | 'savedLocal' | 'synced' | 'offline';
-type DesktopPane = 'edit' | 'customize' | 'versions';
-type MobileTab = 'edit' | 'preview' | 'customize' | 'save';
+type DesktopPane = 'edit' | 'templates' | 'customize' | 'versions';
+type MobileTab = 'edit' | 'preview' | 'templates' | 'customize' | 'save';
 
 function BuilderWorkspace(): React.JSX.Element {
   const searchParams = useSearchParams();
   const resumeId = searchParams.get('id');
+  const queryTemplateSlug = searchParams.get('template');
   const { locale, messages } = useI18n();
   const { builder } = messages;
 
   const [title, setTitle] = React.useState('');
+  const [templateId, setTemplateId] = React.useState<string | null>(null);
+  const [templateSlug, setTemplateSlug] = React.useState<string>('classic-clean');
+  const [catalog, setCatalog] = React.useState<TemplateCatalogItem[]>(LOCAL_TEMPLATE_CATALOG);
   const [document, setDocument] = React.useState<ResumeDocument>(() => createEmptyResumeDocument('en'));
   const [theme, setTheme] = React.useState<ResumeThemeConfig>(DEFAULT_RESUME_THEME_CONFIG);
   const [activeSectionId, setActiveSectionId] = React.useState('sec_basics');
@@ -54,9 +62,13 @@ function BuilderWorkspace(): React.JSX.Element {
   const [recoveryCandidate, setRecoveryCandidate] = React.useState<RecoverySnapshot | null>(null);
   const [versions, setVersions] = React.useState<ResumeVersionSummary[]>([]);
   const [versionsBusy, setVersionsBusy] = React.useState(false);
+  const [exportJob, setExportJob] = React.useState<PdfExportJobResponse | null>(null);
+  const [exporting, setExporting] = React.useState(false);
+  const [exportError, setExportError] = React.useState<string | null>(null);
 
   const hydratedRef = React.useRef(false);
   const syncTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const previewIframeRef = React.useRef<HTMLIFrameElement | null>(null);
   const recoveryKey = getRecoveryKey(resumeId);
 
   React.useEffect(() => {
@@ -64,9 +76,22 @@ function BuilderWorkspace(): React.JSX.Element {
     hydratedRef.current = false;
 
     async function hydrate(): Promise<void> {
+      let availableTemplates = LOCAL_TEMPLATE_CATALOG;
+      try {
+        const tplRes = await templatesApi.list();
+        if (!cancelled && tplRes.templates.length > 0) {
+          availableTemplates = tplRes.templates;
+          setCatalog(tplRes.templates);
+        }
+      } catch {
+        // Keep local 32-preset catalog when API is offline.
+      }
+
       const localSnap = await readRecoverySnapshot(recoveryKey);
       let serverUpdatedAt = '';
       let loadedFromServer = false;
+      let resolvedSlug = queryTemplateSlug ?? 'classic-clean';
+      let resolvedTemplateId: string | null = null;
 
       if (resumeId) {
         try {
@@ -83,6 +108,12 @@ function BuilderWorkspace(): React.JSX.Element {
           serverUpdatedAt = res.resume.updatedAt;
           loadedFromServer = true;
           setSaveState('synced');
+
+          if (res.resume.templateId) {
+            const matched = findTemplateItem(availableTemplates, res.resume.templateId);
+            resolvedTemplateId = res.resume.templateId;
+            if (matched) resolvedSlug = matched.engineKey || matched.slug;
+          }
         } catch {
           loadedFromServer = false;
         }
@@ -107,11 +138,32 @@ function BuilderWorkspace(): React.JSX.Element {
       }
 
       if (cancelled) return;
+
+      if (queryTemplateSlug) {
+        const requested = findTemplateItem(availableTemplates, queryTemplateSlug);
+        resolvedSlug = requested?.engineKey ?? requested?.slug ?? queryTemplateSlug;
+        resolvedTemplateId =
+          requested && requested.id !== requested.slug ? requested.id : resolvedTemplateId;
+        if (!loadedFromServer) {
+          setTheme(resolveTemplateTheme(getTemplatePreset(resolvedSlug)));
+        }
+      } else if (localSnap?.templateSlug && !resolvedTemplateId) {
+        resolvedSlug = localSnap.templateSlug;
+        resolvedTemplateId = localSnap.templateId ?? null;
+      }
+
+      setTemplateSlug(resolvedSlug);
+      setTemplateId(resolvedTemplateId);
+
       if (localSnap) {
         if (!loadedFromServer) {
           setTitle(localSnap.title);
           setDocument(localSnap.document);
-          setTheme(mergeResumeThemeConfig(localSnap.themeConfig));
+          setTheme(
+            queryTemplateSlug
+              ? resolveTemplateTheme(getTemplatePreset(resolvedSlug))
+              : mergeResumeThemeConfig(localSnap.themeConfig),
+          );
           setActiveSectionId(localSnap.document.sections[0]?.id ?? 'sec_basics');
           setSaveState('savedLocal');
         } else if (localSnap.pendingSync && localSnap.updatedAt > serverUpdatedAt) {
@@ -119,21 +171,27 @@ function BuilderWorkspace(): React.JSX.Element {
         }
       } else if (!loadedFromServer) {
         setDocument(createEmptyResumeDocument(locale));
-        setTheme(DEFAULT_RESUME_THEME_CONFIG);
+        setTheme(resolveTemplateTheme(getTemplatePreset(resolvedSlug)));
       }
 
       hydratedRef.current = true;
     }
 
-    hydrate();
+    void hydrate();
     return () => {
       cancelled = true;
       if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
     };
-  }, [resumeId, recoveryKey, locale]);
+  }, [resumeId, queryTemplateSlug, recoveryKey, locale]);
 
   const syncToServer = React.useCallback(
-    async (nextTitle: string, nextDoc: ResumeDocument, nextTheme: ResumeThemeConfig) => {
+    async (
+      nextTitle: string,
+      nextDoc: ResumeDocument,
+      nextTheme: ResumeThemeConfig,
+      nextTemplateId: string | null = templateId,
+      nextTemplateSlug: string = templateSlug,
+    ) => {
       setSaveState('saving');
       const now = new Date().toISOString();
       try {
@@ -162,6 +220,8 @@ function BuilderWorkspace(): React.JSX.Element {
           key: recoveryKey,
           resumeId,
           title: nextTitle,
+          templateId: nextTemplateId,
+          templateSlug: nextTemplateSlug,
           document: nextDoc,
           themeConfig: nextTheme,
           updatedAt: now,
@@ -172,13 +232,15 @@ function BuilderWorkspace(): React.JSX.Element {
         setSaveState('offline');
       }
     },
-    [resumeId, recoveryKey, locale],
+    [resumeId, recoveryKey, locale, templateId, templateSlug],
   );
 
   function scheduleAutosave(
     nextTitle: string,
     nextDoc: ResumeDocument,
     nextTheme: ResumeThemeConfig,
+    nextTemplateId: string | null = templateId,
+    nextTemplateSlug: string = templateSlug,
   ): void {
     if (!hydratedRef.current) return;
     const now = new Date().toISOString();
@@ -187,6 +249,8 @@ function BuilderWorkspace(): React.JSX.Element {
       key: recoveryKey,
       resumeId,
       title: nextTitle,
+      templateId: nextTemplateId,
+      templateSlug: nextTemplateSlug,
       document: nextDoc,
       themeConfig: nextTheme,
       updatedAt: now,
@@ -195,7 +259,7 @@ function BuilderWorkspace(): React.JSX.Element {
 
     if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
     syncTimerRef.current = setTimeout(() => {
-      void syncToServer(nextTitle, nextDoc, nextTheme);
+      void syncToServer(nextTitle, nextDoc, nextTheme, nextTemplateId, nextTemplateSlug);
     }, 700);
   }
 
@@ -215,13 +279,78 @@ function BuilderWorkspace(): React.JSX.Element {
     scheduleAutosave(nextTitle, document, theme);
   }
 
+  async function handleSelectTemplate(item: TemplateCatalogItem): Promise<void> {
+    const nextSlug = item.engineKey || item.slug;
+    const nextDbId = item.id !== item.slug ? item.id : null;
+    const nextTheme = resolveTemplateTheme(getTemplatePreset(nextSlug));
+
+    setTemplateSlug(nextSlug);
+    setTemplateId(nextDbId);
+    setTheme(nextTheme);
+    setExportJob(null);
+
+    scheduleAutosave(title, document, nextTheme, nextDbId, nextSlug);
+    if (resumeId && nextDbId) {
+      try {
+        await resumesApi.update(resumeId, { templateId: nextDbId, themeConfig: nextTheme });
+      } catch {
+        // Autosave snapshot preserves local selection even if update fails.
+      }
+    }
+  }
+
+  async function handleExportPdf(): Promise<void> {
+    if (!resumeId) {
+      setExportError(builder.exportRequiresAccount);
+      return;
+    }
+
+    setExporting(true);
+    setExportError(null);
+    try {
+      await syncToServer(title, document, theme);
+      let job = await exportsApi.createPdfExport(resumeId, {
+        templateId: templateId ?? undefined,
+        templateSlug,
+      });
+      setExportJob(job);
+
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        if (job.status === 'COMPLETED' || job.status === 'FAILED') break;
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        job = await exportsApi.getExportStatus(job.downloadId);
+        setExportJob(job);
+      }
+
+      if (job.status === 'FAILED') {
+        setExportError(job.errorMessage ?? builder.exportFailed);
+      }
+    } catch {
+      setExportError(builder.exportFailed);
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  function handleBrowserPrint(): void {
+    previewIframeRef.current?.contentWindow?.print();
+  }
+
   function handleRestoreRecovery(): void {
     if (!recoveryCandidate) return;
     setTitle(recoveryCandidate.title);
     setDocument(recoveryCandidate.document);
     setTheme(mergeResumeThemeConfig(recoveryCandidate.themeConfig));
+    if (recoveryCandidate.templateSlug) setTemplateSlug(recoveryCandidate.templateSlug);
+    if (recoveryCandidate.templateId !== undefined) setTemplateId(recoveryCandidate.templateId ?? null);
     setRecoveryCandidate(null);
-    void syncToServer(recoveryCandidate.title, recoveryCandidate.document, recoveryCandidate.themeConfig);
+    void syncToServer(
+      recoveryCandidate.title,
+      recoveryCandidate.document,
+      recoveryCandidate.themeConfig,
+      recoveryCandidate.templateId ?? null,
+      recoveryCandidate.templateSlug ?? templateSlug,
+    );
   }
 
   async function handleSaveSnapshot(label?: string): Promise<void> {
@@ -261,6 +390,13 @@ function BuilderWorkspace(): React.JSX.Element {
     [document.sections],
   );
 
+  const activeTemplateItem = findTemplateItem(catalog, templateSlug) ?? findTemplateItem(catalog, templateId);
+  const activeTemplateName = activeTemplateItem
+    ? locale === 'km' && activeTemplateItem.nameKm
+      ? activeTemplateItem.nameKm
+      : activeTemplateItem.nameEn
+    : templateSlug;
+
   return (
     <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
       {!resumeId && (
@@ -296,10 +432,13 @@ function BuilderWorkspace(): React.JSX.Element {
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-[240px] flex-1 space-y-1.5">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold text-slate-900">{builder.title}</h1>
             <Badge variant={resumeId ? 'default' : 'secondary'}>
               {resumeId ? builder.cloudBadge : builder.badge}
+            </Badge>
+            <Badge variant="outline">
+              {builder.templateLabel}: {activeTemplateName}
             </Badge>
             <span className="text-xs font-medium text-slate-600">{builder.saveStates[saveState]}</span>
           </div>
@@ -325,6 +464,27 @@ function BuilderWorkspace(): React.JSX.Element {
           >
             {builder.saveNow}
           </Button>
+
+          {resumeId ? (
+            <Button type="button" size="sm" disabled={exporting} onClick={() => void handleExportPdf()}>
+              <Download className="h-4 w-4" aria-hidden="true" />
+              <span>{exporting ? builder.exportingPdf : builder.exportPdfButton}</span>
+            </Button>
+          ) : (
+            <Button type="button" size="sm" variant="outline" onClick={handleBrowserPrint}>
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              <span>{builder.printFallback}</span>
+            </Button>
+          )}
+
+          {exportJob?.status === 'COMPLETED' && (
+            <Button type="button" size="sm" variant="secondary" asChild>
+              <a href={exportsApi.getDownloadUrl(exportJob.downloadId)} target="_blank" rel="noreferrer">
+                {builder.downloadPdfReady}
+              </a>
+            </Button>
+          )}
+
           <div className="hidden gap-1 lg:flex">
             <Button
               type="button"
@@ -333,6 +493,15 @@ function BuilderWorkspace(): React.JSX.Element {
               onClick={() => setDesktopPane('edit')}
             >
               {builder.tabs.edit}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={desktopPane === 'templates' ? 'default' : 'outline'}
+              onClick={() => setDesktopPane('templates')}
+            >
+              <LayoutTemplate className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{builder.tabs.templates}</span>
             </Button>
             <Button
               type="button"
@@ -356,14 +525,21 @@ function BuilderWorkspace(): React.JSX.Element {
         </div>
       </div>
 
-      <div className="grid grid-cols-4 gap-1 rounded-xl border border-slate-200 bg-white p-1 lg:hidden">
-        {(['edit', 'preview', 'customize', 'save'] as const).map((tab) => (
+      {exportError && (
+        <p role="alert" className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">
+          {exportError}
+        </p>
+      )}
+
+      <div className="grid grid-cols-5 gap-1 rounded-xl border border-slate-200 bg-white p-1 lg:hidden">
+        {(['edit', 'preview', 'templates', 'customize', 'save'] as const).map((tab) => (
           <Button
             key={tab}
             type="button"
             size="sm"
             variant={mobileTab === tab ? 'default' : 'ghost'}
             onClick={() => setMobileTab(tab)}
+            className="px-1 text-xs"
           >
             {builder.tabs[tab]}
           </Button>
@@ -376,115 +552,144 @@ function BuilderWorkspace(): React.JSX.Element {
             mobileTab === 'preview' ? 'hidden lg:block' : 'block'
           }`}
         >
-          {(mobileTab === 'edit' || (mobileTab === 'save' && !resumeId)) && desktopPane === 'edit' && (
-            <>
+          <div
+            className={`space-y-5 ${mobileTab === 'edit' ? 'block' : 'hidden'} ${
+              desktopPane === 'edit' ? 'lg:block' : 'lg:hidden'
+            }`}
+          >
+            <Card>
+              <CardContent className="pt-5">
+                <SectionNav
+                  sections={document.sections}
+                  activeSectionId={activeSection?.id ?? ''}
+                  onSelect={setActiveSectionId}
+                  onReorder={(sourceId, targetId) =>
+                    updateDocument({
+                      ...document,
+                      sections: reorderDocumentSections(document.sections, sourceId, targetId),
+                    })
+                  }
+                  onMoveStep={(sectionId, direction) => {
+                    const idx = sortedSections.findIndex((s) => s.id === sectionId);
+                    const moved = moveArrayItem(sortedSections, idx, idx + direction).map((s, i) => ({
+                      ...s,
+                      order: i,
+                    }));
+                    updateDocument({ ...document, sections: moved });
+                  }}
+                  onToggleVisible={(sectionId) =>
+                    updateDocument({
+                      ...document,
+                      sections: document.sections.map((s) =>
+                        s.id === sectionId ? { ...s, visible: !s.visible } : s,
+                      ),
+                    })
+                  }
+                  onRename={(sectionId, label) =>
+                    updateDocument({
+                      ...document,
+                      sections: document.sections.map((s) =>
+                        s.id === sectionId ? { ...s, label } : s,
+                      ),
+                    })
+                  }
+                  onDuplicateCustom={(sectionId) => {
+                    const res = duplicateCustomSection(document, sectionId);
+                    updateDocument(res.document);
+                    if (res.newSectionId) setActiveSectionId(res.newSectionId);
+                  }}
+                  onDeleteCustom={(sectionId) => {
+                    const remaining = document.sections
+                      .filter((s) => s.id !== sectionId)
+                      .map((s, idx) => ({ ...s, order: idx }));
+                    updateDocument({ ...document, sections: remaining });
+                    if (activeSectionId === sectionId && remaining[0]) {
+                      setActiveSectionId(remaining[0].id);
+                    }
+                  }}
+                  onAddCustom={() => {
+                    const res = addCustomSection(document, locale);
+                    updateDocument(res.document);
+                    setActiveSectionId(res.sectionId);
+                  }}
+                />
+              </CardContent>
+            </Card>
+
+            {activeSection && (
               <Card>
-                <CardContent className="pt-5">
-                  <SectionNav
-                    sections={document.sections}
-                    activeSectionId={activeSection?.id ?? ''}
-                    onSelect={setActiveSectionId}
-                    onReorder={(sourceId, targetId) =>
-                      updateDocument({
-                        ...document,
-                        sections: reorderDocumentSections(document.sections, sourceId, targetId),
-                      })
-                    }
-                    onMoveStep={(sectionId, direction) => {
-                      const idx = sortedSections.findIndex((s) => s.id === sectionId);
-                      const moved = moveArrayItem(sortedSections, idx, idx + direction).map((s, i) => ({
-                        ...s,
-                        order: i,
-                      }));
-                      updateDocument({ ...document, sections: moved });
-                    }}
-                    onToggleVisible={(sectionId) =>
-                      updateDocument({
-                        ...document,
-                        sections: document.sections.map((s) =>
-                          s.id === sectionId ? { ...s, visible: !s.visible } : s,
-                        ),
-                      })
-                    }
-                    onRename={(sectionId, label) =>
-                      updateDocument({
-                        ...document,
-                        sections: document.sections.map((s) =>
-                          s.id === sectionId ? { ...s, label } : s,
-                        ),
-                      })
-                    }
-                    onDuplicateCustom={(sectionId) => {
-                      const res = duplicateCustomSection(document, sectionId);
-                      updateDocument(res.document);
-                      if (res.newSectionId) setActiveSectionId(res.newSectionId);
-                    }}
-                    onDeleteCustom={(sectionId) => {
-                      const remaining = document.sections
-                        .filter((s) => s.id !== sectionId)
-                        .map((s, idx) => ({ ...s, order: idx }));
-                      updateDocument({ ...document, sections: remaining });
-                      if (activeSectionId === sectionId && remaining[0]) {
-                        setActiveSectionId(remaining[0].id);
-                      }
-                    }}
-                    onAddCustom={() => {
-                      const res = addCustomSection(document, locale);
-                      updateDocument(res.document);
-                      setActiveSectionId(res.sectionId);
-                    }}
+                <CardHeader>
+                  <CardTitle>{activeSection.label}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <SectionEditor
+                    document={document}
+                    section={activeSection}
+                    onChange={updateDocument}
                   />
                 </CardContent>
               </Card>
+            )}
+          </div>
 
-              {activeSection && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{activeSection.label}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <SectionEditor
-                      document={document}
-                      section={activeSection}
-                      onChange={updateDocument}
-                    />
-                  </CardContent>
-                </Card>
-              )}
-            </>
-          )}
+          <div
+            className={`${mobileTab === 'templates' ? 'block' : 'hidden'} ${
+              desktopPane === 'templates' ? 'lg:block' : 'lg:hidden'
+            }`}
+          >
+            <TemplateGallery
+              compact
+              selectedSlug={templateSlug}
+              onSelect={(item) => void handleSelectTemplate(item)}
+            />
+          </div>
 
-          {(mobileTab === 'customize' || desktopPane === 'customize') && (
+          <div
+            className={`${mobileTab === 'customize' ? 'block' : 'hidden'} ${
+              desktopPane === 'customize' ? 'lg:block' : 'lg:hidden'
+            }`}
+          >
             <Card>
               <CardContent className="pt-6">
-                <ThemeCustomizer theme={theme} onChange={updateTheme} />
+                <ThemeCustomizer theme={theme} templateKey={templateSlug} onChange={updateTheme} />
               </CardContent>
             </Card>
+          </div>
+
+          {resumeId && (
+            <div
+              className={`${mobileTab === 'save' ? 'block' : 'hidden'} ${
+                desktopPane === 'versions' ? 'lg:block' : 'lg:hidden'
+              }`}
+            >
+              <VersionHistoryPanel
+                versions={versions}
+                busy={versionsBusy}
+                onSaveSnapshot={handleSaveSnapshot}
+                onRestoreSnapshot={handleRestoreSnapshot}
+              />
+            </div>
           )}
 
-          {((mobileTab === 'save' && resumeId) || desktopPane === 'versions') && resumeId && (
-            <VersionHistoryPanel
-              versions={versions}
-              busy={versionsBusy}
-              onSaveSnapshot={handleSaveSnapshot}
-              onRestoreSnapshot={handleRestoreSnapshot}
-            />
-          )}
-
-          {mobileTab === 'save' && !resumeId && (
-            <Card>
-              <CardContent className="space-y-3 pt-6">
-                <p className="text-sm text-slate-700">{builder.guestBanner}</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button type="button" onClick={() => void syncToServer(title, document, theme)}>
-                    {builder.saveNow}
-                  </Button>
-                  <Button variant="outline" asChild>
-                    <Link href="/register">{builder.guestCta}</Link>
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+          {!resumeId && (
+            <div className={`${mobileTab === 'save' ? 'block' : 'hidden'} lg:hidden`}>
+              <Card>
+                <CardContent className="space-y-3 pt-6">
+                  <p className="text-sm text-slate-700">{builder.guestBanner}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" onClick={() => void syncToServer(title, document, theme)}>
+                      {builder.saveNow}
+                    </Button>
+                    <Button type="button" variant="outline" onClick={handleBrowserPrint}>
+                      {builder.printFallback}
+                    </Button>
+                    <Button variant="outline" asChild>
+                      <Link href="/register">{builder.guestCta}</Link>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
           )}
         </div>
 
@@ -493,7 +698,12 @@ function BuilderWorkspace(): React.JSX.Element {
         >
           <div className="sticky top-20 space-y-2">
             <h2 className="text-sm font-semibold text-slate-700">{builder.previewHeading}</h2>
-            <ResumePreview document={document} theme={theme} />
+            <ResumePreview
+              document={document}
+              theme={theme}
+              templateKey={templateSlug}
+              iframeRef={previewIframeRef}
+            />
           </div>
         </div>
       </div>
@@ -501,7 +711,7 @@ function BuilderWorkspace(): React.JSX.Element {
   );
 }
 
-/** Full Sprint 3–5 Resume Builder supporting guest drafts and authenticated cloud resumes. */
+/** Full Sprint 6–8 Resume Builder with template switching, live A4 preview, and PDF export. */
 export default function BuilderPage(): React.JSX.Element {
   return (
     <React.Suspense fallback={<div className="p-8 text-center text-sm text-slate-500">Loading...</div>}>

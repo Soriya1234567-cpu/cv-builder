@@ -4,6 +4,7 @@ export interface WebMessages {
   brand: string;
   nav: {
     builder: string;
+    templates: string;
     dashboard: string;
     login: string;
     register: string;
@@ -81,9 +82,17 @@ export interface WebMessages {
     tabs: {
       edit: string;
       preview: string;
+      templates: string;
       customize: string;
       save: string;
     };
+    templateLabel: string;
+    exportPdfButton: string;
+    exportingPdf: string;
+    downloadPdfReady: string;
+    exportRequiresAccount: string;
+    exportFailed: string;
+    printFallback: string;
     sectionsHeading: string;
     addCustomSection: string;
     renamePlaceholder: string;
@@ -186,6 +195,37 @@ export interface WebMessages {
         list: string;
       };
     };
+  };
+  templates: {
+    title: string;
+    subtitle: string;
+    searchPlaceholder: string;
+    allCategories: string;
+    allLevels: string;
+    allColumns: string;
+    oneColumn: string;
+    twoColumns: string;
+    allPages: string;
+    onePage: string;
+    twoPages: string;
+    atsOnly: string;
+    photoFilterAll: string;
+    photoSupported: string;
+    noPhoto: string;
+    allTiers: string;
+    freeTier: string;
+    premiumTier: string;
+    allLanguages: string;
+    englishOnly: string;
+    khmerSupported: string;
+    clearFilters: string;
+    resultsCount: string;
+    noMatches: string;
+    useTemplate: string;
+    selectedBadge: string;
+    freeBadge: string;
+    premiumBadge: string;
+    atsBadge: string;
   };
   dashboard: {
     title: string;

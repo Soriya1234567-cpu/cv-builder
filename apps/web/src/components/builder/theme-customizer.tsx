@@ -4,17 +4,18 @@ import * as React from 'react';
 import { RotateCcw } from 'lucide-react';
 import { Button, Input, Label } from '@cv-builder/ui';
 import {
-  DEFAULT_RESUME_THEME_CONFIG,
   mergeResumeThemeConfig,
   type PartialResumeThemeConfig,
   type ResumeThemeConfig,
   type ThemeDividerStyle,
   type ThemeSkillStyle,
 } from '@cv-builder/resume-schema';
+import { getTemplatePreset, resolveTemplateTheme } from '@cv-builder/template-engine';
 import { useI18n } from '@/i18n/context';
 
 interface ThemeCustomizerProps {
   theme: ResumeThemeConfig;
+  templateKey?: string | null;
   onChange: (next: ResumeThemeConfig) => void;
 }
 
@@ -26,7 +27,7 @@ const FONT_OPTIONS = [
 ];
 
 /** Visual customization controls bound strictly to ResumeThemeConfig without mutating content JSON. */
-export function ThemeCustomizer({ theme, onChange }: ThemeCustomizerProps): React.JSX.Element {
+export function ThemeCustomizer({ theme, templateKey, onChange }: ThemeCustomizerProps): React.JSX.Element {
   const { messages } = useI18n();
   const { theme: t } = messages.builder;
 
@@ -38,7 +39,12 @@ export function ThemeCustomizer({ theme, onChange }: ThemeCustomizerProps): Reac
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-slate-900">{t.title}</h2>
-        <Button type="button" variant="outline" size="sm" onClick={() => onChange(DEFAULT_RESUME_THEME_CONFIG)}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => onChange(resolveTemplateTheme(getTemplatePreset(templateKey)))}
+        >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t.reset}</span>
         </Button>

@@ -9,6 +9,8 @@ export interface RecoverySnapshot {
   key: string;
   resumeId: string | null;
   title: string;
+  templateId?: string | null;
+  templateSlug?: string | null;
   document: ResumeDocument;
   themeConfig: ResumeThemeConfig;
   updatedAt: string;

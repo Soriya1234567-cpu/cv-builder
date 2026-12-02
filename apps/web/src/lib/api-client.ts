@@ -4,18 +4,23 @@ import type {
   AuthUser,
   AutosaveResumeRequest,
   AutosaveResumeResponse,
+  CreatePdfExportRequest,
   CreateResumeRequest,
   CreateResumeVersionResponse,
   GuestDraftResponse,
   GuestDraftSaveRequest,
   ListResumesResponse,
   ListResumeVersionsResponse,
+  ListTemplatesResponse,
   LoginRequest,
   LoginResponse,
+  PdfExportJobResponse,
   RegisterRequest,
   RegisterResponse,
   ReorderSectionsRequest,
   ResumeResponse,
+  TemplateDetailResponse,
+  TemplateFilterQuery,
   UpdateResumeRequest,
   UpdateSectionRequest,
 } from '@cv-builder/types';
@@ -137,4 +142,40 @@ export const resumesApi = {
       `/resumes/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}/restore`,
       { method: 'POST' },
     ),
+};
+
+function buildTemplateQueryString(query: TemplateFilterQuery): string {
+  const params = new URLSearchParams();
+  if (query.category) params.set('category', query.category);
+  if (query.jobLevel && query.jobLevel !== 'all') params.set('jobLevel', query.jobLevel);
+  if (query.columns !== undefined) params.set('columns', String(query.columns));
+  if (query.atsCompatible !== undefined) params.set('atsCompatible', String(query.atsCompatible));
+  if (query.hasPhoto !== undefined) params.set('hasPhoto', String(query.hasPhoto));
+  if (query.pageTarget !== undefined) params.set('pageTarget', String(query.pageTarget));
+  if (query.isPremium !== undefined) params.set('isPremium', String(query.isPremium));
+  if (query.languages && query.languages.length > 0) params.set('languages', query.languages.join(','));
+  if (query.search?.trim()) params.set('search', query.search.trim());
+  const str = params.toString();
+  return str ? `?${str}` : '';
+}
+
+export const templatesApi = {
+  list: (query: TemplateFilterQuery = {}) =>
+    request<ListTemplatesResponse>(`/templates${buildTemplateQueryString(query)}`),
+  getBySlug: (slug: string) =>
+    request<TemplateDetailResponse>(`/templates/${encodeURIComponent(slug)}`),
+};
+
+export const exportsApi = {
+  createPdfExport: (resumeId: string, body: CreatePdfExportRequest = {}) =>
+    request<PdfExportJobResponse>(`/resumes/${encodeURIComponent(resumeId)}/export/pdf`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  listResumeExports: (resumeId: string) =>
+    request<{ exports: PdfExportJobResponse[] }>(`/resumes/${encodeURIComponent(resumeId)}/exports`),
+  getExportStatus: (downloadId: string) =>
+    request<PdfExportJobResponse>(`/exports/${encodeURIComponent(downloadId)}`),
+  getDownloadUrl: (downloadId: string) =>
+    `${API_BASE_URL}/exports/${encodeURIComponent(downloadId)}/file`,
 };
