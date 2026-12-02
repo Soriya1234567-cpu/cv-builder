@@ -4,16 +4,23 @@ import type {
   AuthUser,
   AutosaveResumeRequest,
   AutosaveResumeResponse,
+  BillingEntitlementsResponse,
+  CreateCheckoutRequest,
   CreatePdfExportRequest,
   CreateResumeRequest,
   CreateResumeVersionResponse,
   GuestDraftResponse,
   GuestDraftSaveRequest,
+  KhqrCheckoutResponse,
+  KhqrWebhookAckResponse,
+  ListBillingHistoryResponse,
+  ListBillingPlansResponse,
   ListResumesResponse,
   ListResumeVersionsResponse,
   ListTemplatesResponse,
   LoginRequest,
   LoginResponse,
+  PaymentSummary,
   PdfExportJobResponse,
   RegisterRequest,
   RegisterResponse,
@@ -178,4 +185,22 @@ export const exportsApi = {
     request<PdfExportJobResponse>(`/exports/${encodeURIComponent(downloadId)}`),
   getDownloadUrl: (downloadId: string) =>
     `${API_BASE_URL}/exports/${encodeURIComponent(downloadId)}/file`,
+};
+
+export const paymentsApi = {
+  listPlans: () => request<ListBillingPlansResponse>('/payments/plans'),
+  createCheckout: (body: CreateCheckoutRequest) =>
+    request<KhqrCheckoutResponse>('/payments/checkout', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  getEntitlements: () => request<BillingEntitlementsResponse>('/payments/entitlements'),
+  getHistory: () => request<ListBillingHistoryResponse>('/payments/history'),
+  getPayment: (id: string) =>
+    request<{ payment: PaymentSummary }>(`/payments/${encodeURIComponent(id)}`),
+  sandboxConfirm: (id: string, status: 'PAID' | 'FAILED' | 'EXPIRED') =>
+    request<KhqrWebhookAckResponse>(`/payments/${encodeURIComponent(id)}/sandbox-confirm`, {
+      method: 'POST',
+      body: JSON.stringify({ status }),
+    }),
 };

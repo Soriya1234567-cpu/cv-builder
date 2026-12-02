@@ -22,6 +22,8 @@ import {
 interface TemplateGalleryProps {
   selectedSlug?: string | null;
   compact?: boolean;
+  hasActiveSubscription?: boolean;
+  unlockedSlugs?: string[];
   onSelect: (template: TemplateCatalogItem) => void;
 }
 
@@ -101,6 +103,8 @@ function TemplateMiniature({ slug, hasPhoto }: { slug: string; hasPhoto: boolean
 export function TemplateGallery({
   selectedSlug,
   compact = false,
+  hasActiveSubscription = false,
+  unlockedSlugs = [],
   onSelect,
 }: TemplateGalleryProps): React.JSX.Element {
   const { locale, messages } = useI18n();
@@ -292,6 +296,8 @@ export function TemplateGallery({
         >
           {catalog.map((item) => {
             const isSelected = selectedSlug === item.slug || selectedSlug === item.id;
+            const isUnlocked =
+              !item.isPremium || hasActiveSubscription || unlockedSlugs.includes(item.slug);
             const title = locale === 'km' && item.nameKm ? item.nameKm : item.nameEn;
             const desc = locale === 'km' && item.descriptionKm ? item.descriptionKm : item.descriptionEn;
             return (
@@ -305,8 +311,12 @@ export function TemplateGallery({
                   <TemplateMiniature slug={item.engineKey || item.slug} hasPhoto={item.hasPhoto} />
                   <div className="flex items-start justify-between gap-2">
                     <CardTitle className="text-sm font-semibold text-slate-900">{title}</CardTitle>
-                    <Badge variant={item.isPremium ? 'warning' : 'default'}>
-                      {item.isPremium ? t.premiumBadge : t.freeBadge}
+                    <Badge variant={item.isPremium && !isUnlocked ? 'warning' : 'default'}>
+                      {!item.isPremium
+                        ? t.freeBadge
+                        : isUnlocked
+                          ? t.unlockedBadge
+                          : t.premiumBadge}
                     </Badge>
                   </div>
                   {desc && <p className="line-clamp-2 text-xs text-slate-600">{desc}</p>}

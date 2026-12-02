@@ -25,6 +25,9 @@ export function SiteHeader(): React.JSX.Element {
           <Button variant="ghost" size="sm" asChild>
             <Link href="/builder">{messages.nav.builder}</Link>
           </Button>
+          <Button variant="ghost" size="sm" asChild className="hidden md:inline-flex">
+            <Link href="/billing">{messages.nav.billing}</Link>
+          </Button>
           <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
             <Link href="/dashboard">{messages.nav.dashboard}</Link>
           </Button>

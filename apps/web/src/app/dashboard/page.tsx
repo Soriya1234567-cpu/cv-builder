@@ -86,9 +86,14 @@ export default function DashboardPage(): React.JSX.Element {
             </Button>
           )}
           {user && (
-            <Button variant="outline" onClick={handleLogout}>
-              {nav.logout}
-            </Button>
+            <>
+              <Button variant="outline" asChild>
+                <Link href="/billing">{nav.billing}</Link>
+              </Button>
+              <Button variant="outline" onClick={handleLogout}>
+                {nav.logout}
+              </Button>
+            </>
           )}
         </div>
       </div>

@@ -5,6 +5,7 @@ export interface WebMessages {
   nav: {
     builder: string;
     templates: string;
+    billing: string;
     dashboard: string;
     login: string;
     register: string;
@@ -93,6 +94,9 @@ export interface WebMessages {
     exportRequiresAccount: string;
     exportFailed: string;
     printFallback: string;
+    unlockWithKhqr: string;
+    unlockedBadge: string;
+    paymentRequiredNotice: string;
     sectionsHeading: string;
     addCustomSection: string;
     renamePlaceholder: string;
@@ -225,7 +229,39 @@ export interface WebMessages {
     selectedBadge: string;
     freeBadge: string;
     premiumBadge: string;
+    unlockedBadge: string;
     atsBadge: string;
+  };
+  billing: {
+    title: string;
+    subtitle: string;
+    activePlanTitle: string;
+    noActivePlan: string;
+    plansTitle: string;
+    choosePlan: string;
+    unlockedTemplatesTitle: string;
+    noUnlockedTemplates: string;
+    paymentsTitle: string;
+    noPayments: string;
+    invoicesTitle: string;
+    noInvoices: string;
+    modalTitle: string;
+    modalSubtitle: string;
+    oneTimeLabel: string;
+    scanPrompt: string;
+    expiresAtLabel: string;
+    copyPayload: string;
+    copiedPayload: string;
+    refreshStatus: string;
+    sandboxTitle: string;
+    simulatePaid: string;
+    simulateFailed: string;
+    simulateExpired: string;
+    paidSuccess: string;
+    failedMessage: string;
+    expiredMessage: string;
+    closeModal: string;
+    signInRequired: string;
   };
   dashboard: {
     title: string;

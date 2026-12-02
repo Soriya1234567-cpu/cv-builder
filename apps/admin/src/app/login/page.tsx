@@ -4,10 +4,9 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label } from '@cv-builder/ui';
 import { useAdminI18n } from '@/i18n/context';
+import { AdminApiError, adminAuthApi } from '@/lib/admin-api';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-
-/** Admin authentication page wired to the NestJS API auth endpoint. */
+/** Admin authentication page enforcing ADMIN role before entering the console. */
 export default function AdminLoginPage(): React.JSX.Element {
   const router = useRouter();
   const { messages } = useAdminI18n();
@@ -23,19 +22,15 @@ export default function AdminLoginPage(): React.JSX.Element {
     setError(null);
     setSubmitting(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/auth/login`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-      if (!res.ok) {
-        setError(login.genericError);
+      const res = await adminAuthApi.login({ email, password });
+      if (res.user.role !== 'ADMIN') {
+        await adminAuthApi.logout().catch(() => undefined);
+        setError(login.adminRequiredError);
         return;
       }
       router.push('/');
-    } catch {
-      setError(login.genericError);
+    } catch (err) {
+      setError(err instanceof AdminApiError ? err.message : login.genericError);
     } finally {
       setSubmitting(false);
     }

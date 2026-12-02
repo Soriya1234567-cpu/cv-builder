@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Download, LayoutTemplate, Printer } from 'lucide-react';
+import { Download, LayoutTemplate, Lock, Printer } from 'lucide-react';
 import {
   createEmptyResumeDocument,
   DEFAULT_RESUME_THEME_CONFIG,
@@ -13,8 +13,15 @@ import {
   type ResumeThemeConfig,
 } from '@cv-builder/resume-schema';
 import { getTemplatePreset, resolveTemplateTheme } from '@cv-builder/template-engine';
-import type { PdfExportJobResponse, ResumeVersionSummary, TemplateCatalogItem } from '@cv-builder/types';
+import type {
+  BillingEntitlementsResponse,
+  KhqrCheckoutResponse,
+  PdfExportJobResponse,
+  ResumeVersionSummary,
+  TemplateCatalogItem,
+} from '@cv-builder/types';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Label } from '@cv-builder/ui';
+import { KhqrCheckoutModal } from '@/components/billing/khqr-checkout-modal';
 import { SectionEditor } from '@/components/builder/section-editors';
 import { SectionNav } from '@/components/builder/section-nav';
 import { ThemeCustomizer } from '@/components/builder/theme-customizer';
@@ -22,7 +29,14 @@ import { ResumePreview } from '@/components/builder/resume-preview';
 import { VersionHistoryPanel } from '@/components/builder/version-history-panel';
 import { TemplateGallery } from '@/components/templates/template-gallery';
 import { useI18n } from '@/i18n/context';
-import { exportsApi, guestDraftApi, resumesApi, templatesApi } from '@/lib/api-client';
+import {
+  ApiClientError,
+  exportsApi,
+  guestDraftApi,
+  paymentsApi,
+  resumesApi,
+  templatesApi,
+} from '@/lib/api-client';
 import { getOrCreateGuestToken } from '@/lib/guest-draft';
 import {
   getRecoveryKey,
@@ -65,6 +79,8 @@ function BuilderWorkspace(): React.JSX.Element {
   const [exportJob, setExportJob] = React.useState<PdfExportJobResponse | null>(null);
   const [exporting, setExporting] = React.useState(false);
   const [exportError, setExportError] = React.useState<string | null>(null);
+  const [entitlements, setEntitlements] = React.useState<BillingEntitlementsResponse | null>(null);
+  const [khqrCheckout, setKhqrCheckout] = React.useState<KhqrCheckoutResponse | null>(null);
 
   const hydratedRef = React.useRef(false);
   const syncTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -86,6 +102,15 @@ function BuilderWorkspace(): React.JSX.Element {
       } catch {
         // Keep local 32-preset catalog when API is offline.
       }
+
+      paymentsApi
+        .getEntitlements()
+        .then((ent) => {
+          if (!cancelled) setEntitlements(ent);
+        })
+        .catch(() => {
+          if (!cancelled) setEntitlements(null);
+        });
 
       const localSnap = await readRecoverySnapshot(recoveryKey);
       let serverUpdatedAt = '';
@@ -299,6 +324,26 @@ function BuilderWorkspace(): React.JSX.Element {
     }
   }
 
+  async function handleStartUnlockCheckout(): Promise<void> {
+    if (!resumeId) {
+      setExportError(messages.billing.signInRequired);
+      return;
+    }
+    setExportError(null);
+    try {
+      const created = await paymentsApi.createCheckout({
+        purpose: 'TEMPLATE_PURCHASE',
+        provider: 'KHQR',
+        ...(templateId ? { templateId } : {}),
+        templateSlug,
+        resumeId,
+      });
+      setKhqrCheckout(created);
+    } catch (err) {
+      setExportError(err instanceof ApiClientError ? err.message : builder.exportFailed);
+    }
+  }
+
   async function handleExportPdf(): Promise<void> {
     if (!resumeId) {
       setExportError(builder.exportRequiresAccount);
@@ -325,8 +370,13 @@ function BuilderWorkspace(): React.JSX.Element {
       if (job.status === 'FAILED') {
         setExportError(job.errorMessage ?? builder.exportFailed);
       }
-    } catch {
-      setExportError(builder.exportFailed);
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 402) {
+        setExportError(builder.paymentRequiredNotice);
+        await handleStartUnlockCheckout();
+      } else {
+        setExportError(err instanceof ApiClientError ? err.message : builder.exportFailed);
+      }
     } finally {
       setExporting(false);
     }
@@ -396,6 +446,12 @@ function BuilderWorkspace(): React.JSX.Element {
       ? activeTemplateItem.nameKm
       : activeTemplateItem.nameEn
     : templateSlug;
+  const isActiveTemplateLocked = Boolean(
+    activeTemplateItem?.isPremium &&
+      !entitlements?.hasActiveSubscription &&
+      !entitlements?.unlockedTemplateSlugs.includes(activeTemplateItem.slug) &&
+      !entitlements?.unlockedTemplateIds.includes(activeTemplateItem.id),
+  );
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
@@ -466,10 +522,17 @@ function BuilderWorkspace(): React.JSX.Element {
           </Button>
 
           {resumeId ? (
-            <Button type="button" size="sm" disabled={exporting} onClick={() => void handleExportPdf()}>
-              <Download className="h-4 w-4" aria-hidden="true" />
-              <span>{exporting ? builder.exportingPdf : builder.exportPdfButton}</span>
-            </Button>
+            isActiveTemplateLocked ? (
+              <Button type="button" size="sm" onClick={() => void handleStartUnlockCheckout()}>
+                <Lock className="h-4 w-4" aria-hidden="true" />
+                <span>{builder.unlockWithKhqr}</span>
+              </Button>
+            ) : (
+              <Button type="button" size="sm" disabled={exporting} onClick={() => void handleExportPdf()}>
+                <Download className="h-4 w-4" aria-hidden="true" />
+                <span>{exporting ? builder.exportingPdf : builder.exportPdfButton}</span>
+              </Button>
+            )
           ) : (
             <Button type="button" size="sm" variant="outline" onClick={handleBrowserPrint}>
               <Printer className="h-4 w-4" aria-hidden="true" />
@@ -640,6 +703,8 @@ function BuilderWorkspace(): React.JSX.Element {
             <TemplateGallery
               compact
               selectedSlug={templateSlug}
+              hasActiveSubscription={entitlements?.hasActiveSubscription ?? false}
+              unlockedSlugs={entitlements?.unlockedTemplateSlugs ?? []}
               onSelect={(item) => void handleSelectTemplate(item)}
             />
           </div>
@@ -707,6 +772,18 @@ function BuilderWorkspace(): React.JSX.Element {
           </div>
         </div>
       </div>
+
+      <KhqrCheckoutModal
+        checkout={khqrCheckout}
+        onClose={() => setKhqrCheckout(null)}
+        onPaid={() => {
+          setExportError(null);
+          void paymentsApi
+            .getEntitlements()
+            .then((ent) => setEntitlements(ent))
+            .catch(() => undefined);
+        }}
+      />
     </div>
   );
 }
