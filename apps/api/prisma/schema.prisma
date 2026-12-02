@@ -394,6 +394,7 @@ model Template {
   supportsPhoto    Boolean  @default(false)
   supportsEnglish  Boolean  @default(true)
   isPremium        Boolean  @default(false)
+  priceCents       Int      @default(0)
   isPublished      Boolean  @default(false)
   supportsKhmer    Boolean  @default(true)
   thumbnailUrl     String?
@@ -460,12 +461,14 @@ model Payment {
   templateId     String?
   provider       PaymentProvider @default(KHQR)
   providerTxnId  String?         @unique
+  idempotencyKey String?         @unique
   amountCents    Int
   currency       String          @default("USD")
   status         PaymentStatus   @default(PENDING)
   purpose        PaymentPurpose
   khqrPayload    String?
   metadata       Json?
+  expiresAt      DateTime?
   paidAt         DateTime?
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
@@ -477,6 +480,7 @@ model Payment {
   invoice      Invoice?
 
   @@index([userId, status])
+  @@index([status, expiresAt])
   @@index([createdAt])
 }
 

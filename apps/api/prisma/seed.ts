@@ -1,6 +1,16 @@
+import { randomBytes, scrypt as scryptCallback } from 'node:crypto';
+import { promisify } from 'node:util';
 import { PrismaClient, UserRole } from '@prisma/client';
 
+const scrypt = promisify(scryptCallback);
 const prisma = new PrismaClient();
+
+async function hashOptionalPassword(password?: string): Promise<string | null> {
+  if (!password) return null;
+  const salt = randomBytes(16).toString('hex');
+  const derived = (await scrypt(password, salt, 64)) as Buffer;
+  return `scrypt$${salt}$${derived.toString('hex')}`;
+}
 
 interface SeedTemplateDef {
   slug: string;
@@ -735,18 +745,39 @@ async function main() {
     tagBySlug.set(tag.slug, saved.id);
   }
 
-  // Baseline dev user (passwordHash null; dev auth tests or local login seed can set a hash via auth service)
+  const devPasswordHash = await hashOptionalPassword(process.env.SEED_DEV_PASSWORD);
   await prisma.user.upsert({
     where: { email: 'dev@cvbuilder.local' },
-    update: {},
+    update: devPasswordHash ? { passwordHash: devPasswordHash } : {},
     create: {
       email: 'dev@cvbuilder.local',
+      passwordHash: devPasswordHash,
       role: UserRole.USER,
       emailVerifiedAt: new Date(),
       profile: {
         create: {
           fullName: 'Dev User',
           email: 'dev@cvbuilder.local',
+          preferredLocale: 'en',
+        },
+      },
+    },
+  });
+
+  // Optional ADMIN seed account (set SEED_ADMIN_PASSWORD in env for local manual QA; never hardcoded)
+  const adminPasswordHash = await hashOptionalPassword(process.env.SEED_ADMIN_PASSWORD);
+  await prisma.user.upsert({
+    where: { email: 'admin@cvbuilder.local' },
+    update: adminPasswordHash ? { passwordHash: adminPasswordHash } : {},
+    create: {
+      email: 'admin@cvbuilder.local',
+      passwordHash: adminPasswordHash,
+      role: UserRole.ADMIN,
+      emailVerifiedAt: new Date(),
+      profile: {
+        create: {
+          fullName: 'Platform Admin',
+          email: 'admin@cvbuilder.local',
           preferredLocale: 'en',
         },
       },
@@ -779,6 +810,7 @@ async function main() {
         supportsEnglish: tpl.supportsEnglish,
         supportsKhmer: tpl.supportsKhmer,
         isPremium: tpl.isPremium,
+        priceCents: tpl.isPremium ? 299 : 0,
         isPublished: true,
         sortOrder: idx + 1,
         tags: { set: tagConnect },
@@ -800,6 +832,7 @@ async function main() {
         supportsEnglish: tpl.supportsEnglish,
         supportsKhmer: tpl.supportsKhmer,
         isPremium: tpl.isPremium,
+        priceCents: tpl.isPremium ? 299 : 0,
         isPublished: true,
         sortOrder: idx + 1,
         tags: { connect: tagConnect },
