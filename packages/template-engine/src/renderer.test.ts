@@ -61,4 +61,15 @@ describe('template-engine', () => {
     assert.equal(rendered.html.includes('data-section="work"'), false);
     assert.equal(rendered.html.includes('data-section="projects"'), false);
   });
+
+  it('uses minmax(0, fr) tracks and min-width: 0 on two-column grids to prevent horizontal overflow', () => {
+    const doc = createEmptyResumeDocument('en');
+    doc.basics.name = 'Test Candidate';
+    doc.skills.push({ id: 's1', name: 'TypeScript' });
+    doc.summary = 'Testing two-column grid track sizing.';
+
+    const rendered = renderResumeHtml({ document: doc, templateKey: 'phnom-penh-modern' });
+    assert.ok(rendered.css.includes('minmax(0, 35fr) minmax(0, 65fr)'));
+    assert.ok(rendered.css.includes('.cvb-sidebar, .cvb-main {\n  min-width: 0;\n}'));
+  });
 });

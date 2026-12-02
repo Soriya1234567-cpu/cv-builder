@@ -358,7 +358,9 @@ function buildCss(preset: TemplatePreset, theme: ResumeThemeConfig): string {
   const sidePct = theme.spacing.columnRatio;
   const mainPct = 100 - sidePct;
   const gridCols =
-    preset.sidebarPosition === 'right' ? `${mainPct}% ${sidePct}%` : `${sidePct}% ${mainPct}%`;
+    preset.sidebarPosition === 'right'
+      ? `minmax(0, ${mainPct}fr) minmax(0, ${sidePct}fr)`
+      : `minmax(0, ${sidePct}fr) minmax(0, ${mainPct}fr)`;
 
   return `
 @page {
@@ -481,6 +483,9 @@ function buildCss(preset: TemplatePreset, theme: ResumeThemeConfig): string {
   grid-template-columns: ${gridCols};
   gap: 20px;
   align-items: start;
+}
+.cvb-sidebar, .cvb-main {
+  min-width: 0;
 }
 .cvb-sidebar {
   background: #f8fafc;
