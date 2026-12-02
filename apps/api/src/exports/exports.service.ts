@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { HttpStatus, Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger, Optional, type OnModuleDestroy } from '@nestjs/common';
 import { ExportFormat, ExportStatus, type Download } from '@prisma/client';
 import { Queue, Worker } from 'bullmq';
 import {
@@ -15,6 +15,7 @@ import {
 import { renderResumeToPdf } from '@cv-builder/pdf';
 import type { PdfExportJobResponse } from '@cv-builder/types';
 import { CodedHttpException } from '../common/api-exception.js';
+import { EntitlementsService, type TemplateAccessTarget } from '../payments/entitlements.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { RequestMeta } from '../auth/auth.service.js';
 import type { CreatePdfExportDto } from './exports.schemas.js';
@@ -40,7 +41,10 @@ export class ExportsService implements OnModuleDestroy {
   private worker: Worker<PdfExportQueueJobData> | null = null;
   private renderPdfImpl: PdfRenderFn = renderResumeToPdf;
 
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Optional() @Inject(EntitlementsService) private readonly entitlements?: EntitlementsService,
+  ) {
     if (process.env.ENABLE_PDF_QUEUE === 'true' && process.env.REDIS_URL) {
       const connection = { url: process.env.REDIS_URL };
       this.queue = new Queue<PdfExportQueueJobData>(PDF_QUEUE_NAME, { connection });
@@ -129,6 +133,13 @@ export class ExportsService implements OnModuleDestroy {
       resume.templateVersion?.engineKey ??
       resume.template?.slug ??
       'classic-clean';
+    let entitlementTarget: TemplateAccessTarget | null = resume.template
+      ? {
+          id: resume.template.id,
+          slug: resume.template.slug,
+          isPremium: Boolean(resume.template.isPremium),
+        }
+      : null;
 
     if (dto.templateId || dto.templateSlug) {
       const targetTemplate = await this.prisma.template.findFirst({
@@ -153,6 +164,16 @@ export class ExportsService implements OnModuleDestroy {
       }
       templateVersionId = targetTemplate.versions[0]?.id ?? null;
       templateKey = targetTemplate.versions[0]?.engineKey ?? targetTemplate.slug;
+      entitlementTarget = {
+        id: targetTemplate.id,
+        slug: targetTemplate.slug,
+        isPremium: Boolean(targetTemplate.isPremium),
+      };
+    }
+
+    if (entitlementTarget?.isPremium) {
+      const gate = this.entitlements ?? new EntitlementsService(this.prisma);
+      await gate.assertCanExportTemplate(userId, entitlementTarget, resume.id);
     }
 
     const latestVersion = resume.versions[0];

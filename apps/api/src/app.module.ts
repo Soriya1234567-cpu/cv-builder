@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AdminModule } from './admin/admin.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ExportsModule } from './exports/exports.module.js';
 import { HealthController } from './health.controller.js';
 import { MailerModule } from './mailer/mailer.module.js';
+import { PaymentsModule } from './payments/payments.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ResumesModule } from './resumes/resumes.module.js';
 import { TemplatesModule } from './templates/templates.module.js';
@@ -22,7 +24,9 @@ import { TemplatesModule } from './templates/templates.module.js';
     AuthModule,
     ResumesModule,
     TemplatesModule,
+    PaymentsModule,
     ExportsModule,
+    AdminModule,
   ],
   controllers: [HealthController],
   providers: [

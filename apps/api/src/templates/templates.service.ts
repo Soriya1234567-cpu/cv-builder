@@ -54,6 +54,7 @@ export class TemplatesService {
       hasPhoto: row.supportsPhoto,
       languages,
       isPremium: row.isPremium,
+      priceCents: row.priceCents,
       isPublished: row.isPublished,
       engineKey: activeVersion?.engineKey ?? row.slug,
       tags: row.tags.map((tag) => tag.slug),

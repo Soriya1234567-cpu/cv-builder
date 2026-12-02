@@ -37,6 +37,7 @@ export interface TemplateCatalogItem {
   hasPhoto: boolean;
   languages: SupportedLocale[];
   isPremium: boolean;
+  priceCents?: number;
   isPublished: boolean;
   engineKey: string;
   tags: string[];

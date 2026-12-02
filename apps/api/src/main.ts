@@ -8,7 +8,7 @@ import { getApiEnv } from './common/env.js';
 
 /** Creates and configures the NestJS application (shared between server startup and tests). */
 export async function createApiApp(): Promise<INestApplication> {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   const env = getApiEnv();
 
   app.use(helmet());

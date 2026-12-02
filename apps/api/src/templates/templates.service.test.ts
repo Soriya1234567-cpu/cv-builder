@@ -24,6 +24,7 @@ describe('TemplatesService', () => {
       supportsEnglish: true,
       supportsKhmer: true,
       isPremium: false,
+      priceCents: 0,
       isPublished: true,
       thumbnailUrl: null,
       previewConfig: null,
