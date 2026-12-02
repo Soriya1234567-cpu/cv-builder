@@ -9,7 +9,7 @@
     "start": "next start -p 3001",
     "lint": "eslint src --max-warnings=0",
     "typecheck": "tsc --noEmit",
-    "test": "echo test-ok"
+    "test": "tsx --test src/lib/admin-api.test.ts"
   },
   "dependencies": {
     "@cv-builder/types": "*",
