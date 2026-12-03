@@ -161,11 +161,13 @@ export default function AdminOverviewPage(): React.JSX.Element {
           <h1 className="text-2xl font-bold text-slate-900">{messages.overviewTitle}</h1>
           <p className="text-sm text-slate-600">{messages.overviewSubtitle}</p>
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={messages.overviewTitle}>
           {(['overview', 'users', 'templates', 'payments', 'auditLogs'] as const).map((key) => (
             <Button
               key={key}
               type="button"
+              role="tab"
+              aria-selected={tab === key}
               size="sm"
               variant={tab === key ? 'default' : 'outline'}
               onClick={() => setTab(key)}
@@ -350,6 +352,7 @@ export default function AdminOverviewPage(): React.JSX.Element {
                           <Input
                             type="number"
                             min={0}
+                            aria-label={`${messages.templates.priceUsd}: ${tpl.nameEn}`}
                             value={priceDrafts[tpl.id] ?? String(tpl.priceCents)}
                             onChange={(e) =>
                               setPriceDrafts((prev) => ({ ...prev, [tpl.id]: e.target.value }))

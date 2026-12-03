@@ -121,6 +121,18 @@ export default function RegisterPage(): React.JSX.Element {
             {auth.registerButton}
           </Button>
 
+          <p className="text-center text-xs text-slate-600">
+            {auth.agreementPrefix}{' '}
+            <Link href="/terms" className="font-medium text-emerald-700 underline hover:text-emerald-800">
+              {messages.footer.terms}
+            </Link>{' '}
+            {auth.andWord}{' '}
+            <Link href="/privacy" className="font-medium text-emerald-700 underline hover:text-emerald-800">
+              {messages.footer.privacy}
+            </Link>
+            .
+          </p>
+
           <Button type="button" variant="outline" className="w-full" asChild>
             <a href={`${API_BASE_URL}/auth/google`}>{auth.googleButton}</a>
           </Button>

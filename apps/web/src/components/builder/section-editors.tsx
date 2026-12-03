@@ -193,20 +193,21 @@ export function SectionEditor({ document, section, onChange }: SectionEditorProp
         (item, patch) => (
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label>{fields.position}</Label>
-              <Input value={item.position} onChange={(e) => patch({ position: e.target.value })} />
+              <Label htmlFor={`${item.id}-pos`}>{fields.position}</Label>
+              <Input id={`${item.id}-pos`} value={item.position} onChange={(e) => patch({ position: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label>{fields.company}</Label>
-              <Input value={item.company} onChange={(e) => patch({ company: e.target.value })} />
+              <Label htmlFor={`${item.id}-comp`}>{fields.company}</Label>
+              <Input id={`${item.id}-comp`} value={item.company} onChange={(e) => patch({ company: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label>{fields.location}</Label>
-              <Input value={item.location ?? ''} onChange={(e) => patch({ location: e.target.value })} />
+              <Label htmlFor={`${item.id}-loc`}>{fields.location}</Label>
+              <Input id={`${item.id}-loc`} value={item.location ?? ''} onChange={(e) => patch({ location: e.target.value })} />
             </div>
             <div className="flex items-end pb-2">
-              <label className="flex items-center gap-2 text-sm text-slate-700">
+              <label htmlFor={`${item.id}-cur`} className="flex items-center gap-2 text-sm text-slate-700">
                 <input
+                  id={`${item.id}-cur`}
                   type="checkbox"
                   checked={Boolean(item.current)}
                   onChange={(e) => patch({ current: e.target.checked })}
@@ -215,20 +216,22 @@ export function SectionEditor({ document, section, onChange }: SectionEditorProp
               </label>
             </div>
             <div className="space-y-1">
-              <Label>{fields.startDate}</Label>
-              <Input value={item.startDate} onChange={(e) => patch({ startDate: e.target.value })} />
+              <Label htmlFor={`${item.id}-start`}>{fields.startDate}</Label>
+              <Input id={`${item.id}-start`} value={item.startDate} onChange={(e) => patch({ startDate: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label>{fields.endDate}</Label>
+              <Label htmlFor={`${item.id}-end`}>{fields.endDate}</Label>
               <Input
+                id={`${item.id}-end`}
                 value={item.endDate ?? ''}
                 disabled={Boolean(item.current)}
                 onChange={(e) => patch({ endDate: e.target.value })}
               />
             </div>
             <div className="space-y-1 sm:col-span-2">
-              <Label>{fields.description}</Label>
+              <Label htmlFor={`${item.id}-desc`}>{fields.description}</Label>
               <textarea
+                id={`${item.id}-desc`}
                 rows={3}
                 value={item.summary}
                 onChange={(e) => patch({ summary: e.target.value })}
@@ -236,8 +239,9 @@ export function SectionEditor({ document, section, onChange }: SectionEditorProp
               />
             </div>
             <div className="space-y-1 sm:col-span-2">
-              <Label>{fields.highlights}</Label>
+              <Label htmlFor={`${item.id}-hl`}>{fields.highlights}</Label>
               <textarea
+                id={`${item.id}-hl`}
                 rows={3}
                 placeholder={fields.highlightsHint}
                 value={item.highlights.join('\n')}
@@ -253,8 +257,9 @@ export function SectionEditor({ document, section, onChange }: SectionEditorProp
               />
             </div>
             <div className="space-y-1 sm:col-span-2">
-              <Label>{fields.technologies}</Label>
+              <Label htmlFor={`${item.id}-tech`}>{fields.technologies}</Label>
               <Input
+                id={`${item.id}-tech`}
                 placeholder={fields.technologiesHint}
                 value={(item.technologies ?? []).join(', ')}
                 onChange={(e) =>
@@ -281,28 +286,28 @@ export function SectionEditor({ document, section, onChange }: SectionEditorProp
         (item, patch) => (
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label>{fields.institution}</Label>
-              <Input value={item.institution} onChange={(e) => patch({ institution: e.target.value })} />
+              <Label htmlFor={`${item.id}-inst`}>{fields.institution}</Label>
+              <Input id={`${item.id}-inst`} value={item.institution} onChange={(e) => patch({ institution: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label>{fields.degree}</Label>
-              <Input value={item.degree} onChange={(e) => patch({ degree: e.target.value })} />
+              <Label htmlFor={`${item.id}-deg`}>{fields.degree}</Label>
+              <Input id={`${item.id}-deg`} value={item.degree} onChange={(e) => patch({ degree: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label>{fields.fieldOfStudy}</Label>
-              <Input value={item.field ?? ''} onChange={(e) => patch({ field: e.target.value })} />
+              <Label htmlFor={`${item.id}-field`}>{fields.fieldOfStudy}</Label>
+              <Input id={`${item.id}-field`} value={item.field ?? ''} onChange={(e) => patch({ field: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label>{fields.gpa}</Label>
-              <Input value={item.gpa ?? ''} onChange={(e) => patch({ gpa: e.target.value })} />
+              <Label htmlFor={`${item.id}-gpa`}>{fields.gpa}</Label>
+              <Input id={`${item.id}-gpa`} value={item.gpa ?? ''} onChange={(e) => patch({ gpa: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label>{fields.startDate}</Label>
-              <Input value={item.startDate} onChange={(e) => patch({ startDate: e.target.value })} />
+              <Label htmlFor={`${item.id}-start`}>{fields.startDate}</Label>
+              <Input id={`${item.id}-start`} value={item.startDate} onChange={(e) => patch({ startDate: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label>{fields.endDate}</Label>
-              <Input value={item.endDate ?? ''} onChange={(e) => patch({ endDate: e.target.value })} />
+              <Label htmlFor={`${item.id}-end`}>{fields.endDate}</Label>
+              <Input id={`${item.id}-end`} value={item.endDate ?? ''} onChange={(e) => patch({ endDate: e.target.value })} />
             </div>
           </div>
         ),
@@ -318,16 +323,16 @@ export function SectionEditor({ document, section, onChange }: SectionEditorProp
         (item, patch) => (
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1">
-              <Label>{fields.skillName}</Label>
-              <Input value={item.name} onChange={(e) => patch({ name: e.target.value })} />
+              <Label htmlFor={`${item.id}-name`}>{fields.skillName}</Label>
+              <Input id={`${item.id}-name`} value={item.name} onChange={(e) => patch({ name: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label>{fields.skillLevel}</Label>
-              <Input value={item.level ?? ''} onChange={(e) => patch({ level: e.target.value })} />
+              <Label htmlFor={`${item.id}-lvl`}>{fields.skillLevel}</Label>
+              <Input id={`${item.id}-lvl`} value={item.level ?? ''} onChange={(e) => patch({ level: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label>{fields.skillCategory}</Label>
-              <Input value={item.category ?? ''} onChange={(e) => patch({ category: e.target.value })} />
+              <Label htmlFor={`${item.id}-cat`}>{fields.skillCategory}</Label>
+              <Input id={`${item.id}-cat`} value={item.category ?? ''} onChange={(e) => patch({ category: e.target.value })} />
             </div>
           </div>
         ),
@@ -343,20 +348,21 @@ export function SectionEditor({ document, section, onChange }: SectionEditorProp
         (item, patch) => (
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label>{fields.projectName}</Label>
-              <Input value={item.name} onChange={(e) => patch({ name: e.target.value })} />
+              <Label htmlFor={`${item.id}-name`}>{fields.projectName}</Label>
+              <Input id={`${item.id}-name`} value={item.name} onChange={(e) => patch({ name: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label>{fields.role}</Label>
-              <Input value={item.role ?? ''} onChange={(e) => patch({ role: e.target.value })} />
+              <Label htmlFor={`${item.id}-role`}>{fields.role}</Label>
+              <Input id={`${item.id}-role`} value={item.role ?? ''} onChange={(e) => patch({ role: e.target.value })} />
             </div>
             <div className="space-y-1 sm:col-span-2">
-              <Label>{fields.url}</Label>
-              <Input value={item.url ?? ''} onChange={(e) => patch({ url: e.target.value })} />
+              <Label htmlFor={`${item.id}-url`}>{fields.url}</Label>
+              <Input id={`${item.id}-url`} value={item.url ?? ''} onChange={(e) => patch({ url: e.target.value })} />
             </div>
             <div className="space-y-1 sm:col-span-2">
-              <Label>{fields.description}</Label>
+              <Label htmlFor={`${item.id}-desc`}>{fields.description}</Label>
               <textarea
+                id={`${item.id}-desc`}
                 rows={3}
                 value={item.summary}
                 onChange={(e) => patch({ summary: e.target.value })}
@@ -377,20 +383,20 @@ export function SectionEditor({ document, section, onChange }: SectionEditorProp
         (item, patch) => (
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label>{fields.certificateName}</Label>
-              <Input value={item.name} onChange={(e) => patch({ name: e.target.value })} />
+              <Label htmlFor={`${item.id}-name`}>{fields.certificateName}</Label>
+              <Input id={`${item.id}-name`} value={item.name} onChange={(e) => patch({ name: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label>{fields.issuer}</Label>
-              <Input value={item.issuer} onChange={(e) => patch({ issuer: e.target.value })} />
+              <Label htmlFor={`${item.id}-iss`}>{fields.issuer}</Label>
+              <Input id={`${item.id}-iss`} value={item.issuer} onChange={(e) => patch({ issuer: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label>{fields.date}</Label>
-              <Input value={item.date ?? ''} onChange={(e) => patch({ date: e.target.value })} />
+              <Label htmlFor={`${item.id}-date`}>{fields.date}</Label>
+              <Input id={`${item.id}-date`} value={item.date ?? ''} onChange={(e) => patch({ date: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label>{fields.url}</Label>
-              <Input value={item.url ?? ''} onChange={(e) => patch({ url: e.target.value })} />
+              <Label htmlFor={`${item.id}-url`}>{fields.url}</Label>
+              <Input id={`${item.id}-url`} value={item.url ?? ''} onChange={(e) => patch({ url: e.target.value })} />
             </div>
           </div>
         ),
@@ -406,12 +412,12 @@ export function SectionEditor({ document, section, onChange }: SectionEditorProp
         (item, patch) => (
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label>{fields.languageName}</Label>
-              <Input value={item.name} onChange={(e) => patch({ name: e.target.value })} />
+              <Label htmlFor={`${item.id}-name`}>{fields.languageName}</Label>
+              <Input id={`${item.id}-name`} value={item.name} onChange={(e) => patch({ name: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label>{fields.fluency}</Label>
-              <Input value={item.fluency} onChange={(e) => patch({ fluency: e.target.value })} />
+              <Label htmlFor={`${item.id}-flu`}>{fields.fluency}</Label>
+              <Input id={`${item.id}-flu`} value={item.fluency} onChange={(e) => patch({ fluency: e.target.value })} />
             </div>
           </div>
         ),
@@ -427,20 +433,21 @@ export function SectionEditor({ document, section, onChange }: SectionEditorProp
         (item, patch) => (
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label>{fields.awardTitle}</Label>
-              <Input value={item.title} onChange={(e) => patch({ title: e.target.value })} />
+              <Label htmlFor={`${item.id}-title`}>{fields.awardTitle}</Label>
+              <Input id={`${item.id}-title`} value={item.title} onChange={(e) => patch({ title: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label>{fields.issuer}</Label>
-              <Input value={item.issuer ?? ''} onChange={(e) => patch({ issuer: e.target.value })} />
+              <Label htmlFor={`${item.id}-iss`}>{fields.issuer}</Label>
+              <Input id={`${item.id}-iss`} value={item.issuer ?? ''} onChange={(e) => patch({ issuer: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label>{fields.date}</Label>
-              <Input value={item.date ?? ''} onChange={(e) => patch({ date: e.target.value })} />
+              <Label htmlFor={`${item.id}-date`}>{fields.date}</Label>
+              <Input id={`${item.id}-date`} value={item.date ?? ''} onChange={(e) => patch({ date: e.target.value })} />
             </div>
             <div className="space-y-1 sm:col-span-2">
-              <Label>{fields.description}</Label>
+              <Label htmlFor={`${item.id}-desc`}>{fields.description}</Label>
               <textarea
+                id={`${item.id}-desc`}
                 rows={2}
                 value={item.summary ?? ''}
                 onChange={(e) => patch({ summary: e.target.value })}
@@ -465,20 +472,21 @@ export function SectionEditor({ document, section, onChange }: SectionEditorProp
         (item, patch) => (
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label>{fields.customTitle}</Label>
-              <Input value={item.title} onChange={(e) => patch({ title: e.target.value })} />
+              <Label htmlFor={`${item.id}-title`}>{fields.customTitle}</Label>
+              <Input id={`${item.id}-title`} value={item.title} onChange={(e) => patch({ title: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label>{fields.customSubtitle}</Label>
-              <Input value={item.subtitle ?? ''} onChange={(e) => patch({ subtitle: e.target.value })} />
+              <Label htmlFor={`${item.id}-sub`}>{fields.customSubtitle}</Label>
+              <Input id={`${item.id}-sub`} value={item.subtitle ?? ''} onChange={(e) => patch({ subtitle: e.target.value })} />
             </div>
             <div className="space-y-1">
-              <Label>{fields.date}</Label>
-              <Input value={item.date ?? ''} onChange={(e) => patch({ date: e.target.value })} />
+              <Label htmlFor={`${item.id}-date`}>{fields.date}</Label>
+              <Input id={`${item.id}-date`} value={item.date ?? ''} onChange={(e) => patch({ date: e.target.value })} />
             </div>
             <div className="space-y-1 sm:col-span-2">
-              <Label>{fields.description}</Label>
+              <Label htmlFor={`${item.id}-desc`}>{fields.description}</Label>
               <textarea
+                id={`${item.id}-desc`}
                 rows={2}
                 value={item.summary ?? ''}
                 onChange={(e) => patch({ summary: e.target.value })}

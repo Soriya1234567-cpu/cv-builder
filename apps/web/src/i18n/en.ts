@@ -2,6 +2,7 @@ import type { WebMessages } from './types';
 
 export const enMessages: WebMessages = {
   brand: 'CV Builder KH',
+  skipToContent: 'Skip to main content',
   nav: {
     builder: 'CV Builder',
     templates: 'Templates',
@@ -62,6 +63,8 @@ export const enMessages: WebMessages = {
     registerSuccessNotice: 'Account created. Please check your inbox to verify your email.',
     backToLogin: 'Back to sign in',
     genericError: 'Something went wrong. Please try again.',
+    agreementPrefix: 'By creating an account, you agree to our',
+    andWord: 'and',
   },
   builder: {
     badge: 'Guest Mode Draft',
@@ -281,5 +284,34 @@ export const enMessages: WebMessages = {
     deleteAccountButton: 'Delete my account',
     deleteConfirmPrompt: 'Are you sure you want to permanently delete your account?',
     deleteSuccess: 'Your account has been deleted.',
+  },
+  footer: {
+    tagline: 'Bilingual Khmer & English CV builder with A4 selectable-text PDF export.',
+    privacy: 'Privacy Policy',
+    terms: 'Terms of Service',
+    templates: 'Templates',
+    builder: 'CV Builder',
+  },
+  privacy: {
+    title: 'Privacy Policy',
+    updatedAt: 'Last updated: December 2026',
+    intro: 'Your resume content belongs to you. We store only what is needed to edit, sync, and export your CVs.',
+    dataCollectedTitle: '1. Data We Store',
+    dataCollectedBody: 'Account email, profile details, structured resume JSON, and uploaded photos you choose to save.',
+    controlTitle: '2. Your Privacy Controls',
+    controlBody: 'You can edit or delete any resume anytime, and permanently delete your account from your dashboard.',
+    paymentsTitle: '3. Payments & Security',
+    paymentsBody: 'KHQR transactions record payment status and invoices without storing personal banking credentials.',
+  },
+  terms: {
+    title: 'Terms of Service',
+    updatedAt: 'Last updated: December 2026',
+    intro: 'By using CV Builder KH, you agree to these simple terms for building and exporting your resumes.',
+    serviceTitle: '1. Using the Platform',
+    serviceBody: 'You retain full ownership of the resume text and personal data you enter into the builder.',
+    accountsTitle: '2. Account Responsibility',
+    accountsBody: 'Keep your login credentials secure and ensure the information in your CV is accurate.',
+    billingTitle: '3. Pro Templates & KHQR Billing',
+    billingBody: 'Free templates are free to export. Paid Pro templates and subscriptions unlock upon confirmed KHQR payment.',
   },
 };

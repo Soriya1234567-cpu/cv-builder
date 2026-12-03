@@ -2,6 +2,7 @@ export type Locale = 'en' | 'km';
 
 export interface WebMessages {
   brand: string;
+  skipToContent: string;
   nav: {
     builder: string;
     templates: string;
@@ -61,6 +62,8 @@ export interface WebMessages {
     registerSuccessNotice: string;
     backToLogin: string;
     genericError: string;
+    agreementPrefix: string;
+    andWord: string;
   };
   builder: {
     badge: string;
@@ -280,5 +283,34 @@ export interface WebMessages {
     deleteAccountButton: string;
     deleteConfirmPrompt: string;
     deleteSuccess: string;
+  };
+  footer: {
+    tagline: string;
+    privacy: string;
+    terms: string;
+    templates: string;
+    builder: string;
+  };
+  privacy: {
+    title: string;
+    updatedAt: string;
+    intro: string;
+    dataCollectedTitle: string;
+    dataCollectedBody: string;
+    controlTitle: string;
+    controlBody: string;
+    paymentsTitle: string;
+    paymentsBody: string;
+  };
+  terms: {
+    title: string;
+    updatedAt: string;
+    intro: string;
+    serviceTitle: string;
+    serviceBody: string;
+    accountsTitle: string;
+    accountsBody: string;
+    billingTitle: string;
+    billingBody: string;
   };
 }

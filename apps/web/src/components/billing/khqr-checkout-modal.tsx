@@ -66,6 +66,15 @@ export function KhqrCheckoutModal({
     return () => clearInterval(timer);
   }, [checkout, status, refreshStatus]);
 
+  React.useEffect(() => {
+    if (!checkout) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [checkout, onClose]);
+
   if (!checkout) return null;
 
   async function handleCopy(): Promise<void> {
