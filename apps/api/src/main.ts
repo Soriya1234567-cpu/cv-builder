@@ -11,11 +11,18 @@ export async function createApiApp(): Promise<INestApplication> {
   const app = await NestFactory.create(AppModule, { rawBody: true });
   const env = getApiEnv();
 
-  app.use(helmet());
+  app.use(
+    helmet({
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
   app.use(cookieParser());
   app.enableCors({
     origin: [env.webUrl, env.adminUrl],
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Guest-Token', 'X-KHQR-Signature'],
   });
 
   return app;

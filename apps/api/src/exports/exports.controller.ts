@@ -9,6 +9,7 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import type { PdfExportJobResponse } from '@cv-builder/types';
 import { CurrentAuth, type AuthenticatedContext } from '../auth/current-user.decorator.js';
@@ -32,6 +33,7 @@ export class ExportsController {
   constructor(@Inject(ExportsService) private readonly exportsService: ExportsService) {}
 
   @Post('resumes/:id/export/pdf')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   async createPdfExport(
     @CurrentAuth() auth: AuthenticatedContext,
     @Param('id') resumeId: string,

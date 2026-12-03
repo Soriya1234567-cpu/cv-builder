@@ -12,7 +12,7 @@
     "lint": "eslint src --max-warnings=0",
     "pretypecheck": "npm --workspace=@cv-builder/types run build && npm --workspace=@cv-builder/resume-schema run build && npm --workspace=@cv-builder/template-engine run build && npm --workspace=@cv-builder/pdf run build",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/auth/auth.service.test.ts src/auth/auth.flows.test.ts src/resumes/guest-draft.service.test.ts src/resumes/resumes.service.test.ts src/resumes/resumes.qa.test.ts src/templates/templates.service.test.ts src/exports/exports.service.test.ts src/exports/exports.qa.test.ts src/payments/payments.service.test.ts src/payments/payments.qa.test.ts src/admin/admin.service.test.ts src/admin/admin.qa.test.ts",
+    "test": "tsx --test src/common/security.hardening.test.ts src/auth/auth.service.test.ts src/auth/auth.flows.test.ts src/resumes/guest-draft.service.test.ts src/resumes/resumes.service.test.ts src/resumes/resumes.qa.test.ts src/templates/templates.service.test.ts src/exports/exports.service.test.ts src/exports/exports.qa.test.ts src/payments/payments.service.test.ts src/payments/payments.qa.test.ts src/admin/admin.service.test.ts src/admin/admin.qa.test.ts",
     "db:generate": "prisma generate --schema=prisma/schema.prisma",
     "db:validate": "prisma validate --schema=prisma/schema.prisma",
     "db:migrate:deploy": "prisma migrate deploy --schema=prisma/schema.prisma",

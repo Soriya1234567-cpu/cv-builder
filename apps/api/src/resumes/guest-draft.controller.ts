@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Headers, HttpStatus, Inject, Put } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type { GuestDraftResponse } from '@cv-builder/types';
 import { CodedHttpException } from '../common/api-exception.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
@@ -10,6 +11,7 @@ export class GuestDraftController {
   constructor(@Inject(GuestDraftService) private readonly guestDraftService: GuestDraftService) {}
 
   @Put()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   async saveDraft(
     @Body(new ZodValidationPipe(guestDraftSaveSchema)) dto: GuestDraftSaveDto,
   ): Promise<GuestDraftResponse> {

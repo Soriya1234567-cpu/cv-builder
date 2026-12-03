@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AdminModule } from './admin/admin.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { AllExceptionsFilter } from './common/all-exceptions.filter.js';
+import { CsrfOriginGuard } from './common/csrf-origin.guard.js';
 import { ExportsModule } from './exports/exports.module.js';
 import { HealthController } from './health.controller.js';
 import { MailerModule } from './mailer/mailer.module.js';
@@ -31,8 +33,16 @@ import { TemplatesModule } from './templates/templates.module.js';
   controllers: [HealthController],
   providers: [
     {
+      provide: APP_FILTER,
+      useClass: AllExceptionsFilter,
+    },
+    {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: CsrfOriginGuard,
     },
   ],
 })

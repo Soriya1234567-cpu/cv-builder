@@ -11,6 +11,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import type {
   BillingEntitlementsResponse,
@@ -61,6 +62,7 @@ export class PaymentsController {
 
   @Post('checkout')
   @UseGuards(SessionAuthGuard)
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
   async createCheckout(
     @CurrentAuth() auth: AuthenticatedContext,
     @Body(new ZodValidationPipe(createCheckoutSchema)) dto: CreateCheckoutDto,
@@ -97,6 +99,7 @@ export class PaymentsController {
   @Post(':id/sandbox-confirm')
   @HttpCode(HttpStatus.OK)
   @UseGuards(SessionAuthGuard)
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
   async sandboxConfirm(
     @CurrentAuth() auth: AuthenticatedContext,
     @Param('id') id: string,
@@ -113,6 +116,7 @@ export class PaymentsController {
 
   @Post('webhooks/khqr')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async handleKhqrWebhook(
     @Body(new ZodValidationPipe(khqrWebhookSchema)) dto: KhqrWebhookDto,
     @Headers('x-khqr-signature') signature: string | undefined,
