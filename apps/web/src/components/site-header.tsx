@@ -21,15 +21,21 @@ export function SiteHeader(): React.JSX.Element {
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <Link href="/" className="flex items-center gap-2 font-semibold text-slate-900">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:flex-nowrap sm:gap-4 sm:px-6 sm:py-3">
+        <Link href="/" className="flex shrink-0 items-center gap-2 font-semibold text-slate-900">
           <FileText className="h-5 w-5 text-emerald-700" aria-hidden="true" />
           <span>{messages.brand}</span>
         </Link>
 
-        <nav className="flex items-center gap-2 sm:gap-3" aria-label="Main navigation">
+        <nav className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-3" aria-label="Main navigation">
           {navItems.map((item) => (
-            <Button key={item.href} variant="ghost" size="sm" asChild className={item.cls || undefined}>
+            <Button
+              key={item.href}
+              variant="ghost"
+              size="sm"
+              asChild
+              className={`px-2 sm:px-3 ${item.cls}`.trim()}
+            >
               <Link href={item.href} aria-current={pathname === item.href ? 'page' : undefined}>
                 {item.label}
               </Link>
@@ -41,11 +47,12 @@ export function SiteHeader(): React.JSX.Element {
             size="sm"
             onClick={() => setLocale(locale === 'en' ? 'km' : 'en')}
             aria-label={messages.nav.languageLabel}
+            className="px-2 sm:px-3"
           >
             <Globe className="h-4 w-4" aria-hidden="true" />
             <span>{locale === 'en' ? 'ខ្មែរ' : 'EN'}</span>
           </Button>
-          <Button variant="outline" size="sm" asChild>
+          <Button variant="outline" size="sm" asChild className="px-2 sm:px-3">
             <Link href="/login" aria-current={pathname === '/login' ? 'page' : undefined}>
               {messages.nav.login}
             </Link>
