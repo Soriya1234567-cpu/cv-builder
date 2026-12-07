@@ -15,8 +15,9 @@ COPY apps/web/package.json ./apps/web/
 COPY apps/admin/package.json ./apps/admin/
 COPY packages ./packages
 
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 RUN npm ci --workspace=@cv-builder/api --include-workspace-root || npm install --workspace=@cv-builder/api --include-workspace-root
-RUN npx playwright install chromium --with-deps
+RUN DEBIAN_FRONTEND=noninteractive ./node_modules/.bin/playwright install chromium --with-deps && rm -rf /var/lib/apt/lists/*
 
 COPY apps/api ./apps/api
 RUN npx prisma generate --schema=apps/api/prisma/schema.prisma
