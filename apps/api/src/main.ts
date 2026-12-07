@@ -24,6 +24,7 @@ export async function createApiApp(): Promise<NestExpressApplication> {
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Guest-Token', 'X-KHQR-Signature'],
+    exposedHeaders: ['Content-Disposition'],
   });
 
   return app;

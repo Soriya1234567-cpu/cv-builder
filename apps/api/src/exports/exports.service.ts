@@ -275,6 +275,10 @@ export class ExportsService implements OnModuleDestroy {
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'PDF rendering failed';
+      this.logger.error(
+        `PDF export failed for download=${downloadId} template=${templateKey}: ${message}`,
+        err instanceof Error ? err.stack : undefined,
+      );
       await this.prisma.download.update({
         where: { id: downloadId },
         data: {
