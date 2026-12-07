@@ -29,11 +29,219 @@ interface TemplateGalleryProps {
 
 const JOB_LEVELS: TemplateJobLevel[] = ['all', 'student', 'entry', 'mid', 'senior', 'executive'];
 
+function MiniatureTimeline({
+  primaryColor,
+  hollow,
+}: {
+  primaryColor: string;
+  hollow: boolean;
+}): React.JSX.Element {
+  return (
+    <div className="space-y-1.5 border-l border-slate-300 pl-2">
+      {[0, 1].map((row) => (
+        <div key={row} className="relative space-y-0.5">
+          <span
+            className="absolute -left-[11px] top-0.5 h-1.5 w-1.5 rounded-full border"
+            style={{
+              borderColor: primaryColor,
+              backgroundColor: hollow ? '#ffffff' : primaryColor,
+            }}
+          />
+          <div className="h-1 w-3/4 rounded-sm bg-slate-700/75" />
+          <div className="h-1 w-full rounded-sm bg-slate-300" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function MiniatureSidebarBody({
+  dark,
+  pillHeading,
+  ribbonHeading,
+  primaryColor,
+  accentColor,
+  textLight,
+}: {
+  dark: boolean;
+  pillHeading: boolean;
+  ribbonHeading: boolean;
+  primaryColor: string;
+  accentColor: string;
+  textLight: boolean;
+}): React.JSX.Element {
+  const barTone = textLight ? 'bg-white/60' : 'bg-slate-600/50';
+  const headingStyle: React.CSSProperties = pillHeading
+    ? { backgroundColor: 'rgba(0,0,0,0.28)', borderRadius: '9999px' }
+    : ribbonHeading
+      ? { backgroundColor: '#ffffff', borderRadius: '4px' }
+      : { borderBottom: `1px solid ${textLight ? 'rgba(255,255,255,0.45)' : primaryColor}` };
+
+  return (
+    <div className="space-y-2">
+      {[0, 1].map((idx) => (
+        <div key={idx} className="space-y-1">
+          <div className="px-1 py-0.5" style={headingStyle}>
+            <div
+              className={`h-1 w-8 rounded-sm ${textLight && !ribbonHeading ? 'bg-white/90' : ''}`}
+              style={!textLight || ribbonHeading ? { backgroundColor: idx === 0 ? primaryColor : accentColor } : undefined}
+            />
+          </div>
+          <div className={`h-1 w-full rounded-sm ${barTone}`} />
+          <div className={`h-1 w-4/5 rounded-sm ${barTone}`} />
+          {dark && idx === 1 && (
+            <div className="flex gap-1 pt-0.5">
+              {[0, 1, 2, 3].map((dot) => (
+                <span
+                  key={dot}
+                  className="h-1 w-1 rounded-full"
+                  style={{ backgroundColor: dot < 3 ? '#ffffff' : 'rgba(255,255,255,0.3)' }}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function TemplateMiniature({ slug, hasPhoto }: { slug: string; hasPhoto: boolean }): React.JSX.Element {
   const preset = getTemplatePreset(slug);
-  const isBanner = preset.headerStyle === 'banner';
-  const isCentered = preset.headerStyle === 'centered';
-  const isTwoCol = preset.columns === 2;
+  const variant = preset.layoutVariant;
+  const isRight = preset.sidebarPosition === 'right';
+  const colsClass = isRight ? 'grid-cols-[1.6fr_1fr]' : 'grid-cols-[1fr_1.6fr]';
+
+  if (variant === 'banner-overlap-gray') {
+    return (
+      <div
+        className="flex aspect-[210/140] w-full flex-col overflow-hidden rounded-md border border-slate-200 bg-white shadow-inner"
+        aria-hidden="true"
+      >
+        <div
+          className={`flex h-7 items-center px-2.5 ${hasPhoto && !isRight ? 'pl-[42%]' : ''}`}
+          style={{ backgroundColor: preset.primaryColor }}
+        >
+          <div className="space-y-1">
+            <div className="h-1.5 w-16 rounded-sm bg-white/90" />
+            <div className="h-1 w-10 rounded-sm" style={{ backgroundColor: preset.accentColor }} />
+          </div>
+        </div>
+        <div className={`grid flex-1 ${colsClass}`}>
+          <div
+            className={`p-2 ${isRight ? 'order-2' : 'order-1'}`}
+            style={{ backgroundColor: preset.sidebarBgColor }}
+          >
+            {hasPhoto && (
+              <div className="mx-auto -mt-5 mb-1.5 h-7 w-7 rounded-full border-2 border-white bg-slate-300 shadow-sm" />
+            )}
+            <MiniatureSidebarBody
+              dark={false}
+              pillHeading={false}
+              ribbonHeading={false}
+              primaryColor={preset.primaryColor}
+              accentColor={preset.accentColor}
+              textLight={false}
+            />
+          </div>
+          <div className={`space-y-1.5 p-2 ${isRight ? 'order-1' : 'order-2'}`}>
+            <div className="flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: preset.primaryColor }} />
+              <div className="h-1.5 w-12 rounded-sm" style={{ backgroundColor: preset.primaryColor }} />
+            </div>
+            <MiniatureTimeline primaryColor={preset.primaryColor} hollow />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (preset.columns === 2) {
+    const isDarkSidebar = preset.sidebarBgMode === 'primary';
+    const isAccentSidebar = preset.sidebarBgMode === 'accent';
+    const isSidebarHeader = variant === 'sidebar-header-pills';
+    const isEditorial = variant === 'editorial-framed-ribbon';
+    const isDarkRightHeader = variant === 'accent-strip-dark-header';
+    const isBadges = variant === 'navy-sidebar-badges';
+    const hollow = preset.timelineStyle === 'hollow-dots';
+
+    return (
+      <div
+        className={`grid aspect-[210/140] w-full overflow-hidden rounded-md border border-slate-200 bg-white shadow-inner ${colsClass}`}
+        aria-hidden="true"
+      >
+        <div
+          className={`space-y-1.5 p-2 ${isRight ? 'order-2' : 'order-1'}`}
+          style={{ backgroundColor: preset.sidebarBgColor }}
+        >
+          {hasPhoto && (
+            <div
+              className={`mx-auto ${
+                preset.photoShape === 'framed-square'
+                  ? 'h-8 w-7 rounded-sm border border-slate-500/40 bg-white p-0.5'
+                  : 'h-7 w-7 rounded-full border-2 border-white/85 bg-slate-200/80'
+              }`}
+            >
+              {preset.photoShape === 'framed-square' && <div className="h-full w-full bg-slate-300" />}
+            </div>
+          )}
+          {isSidebarHeader && (
+            <div className="space-y-0.5 border-b border-white/20 pb-1 text-center">
+              <div className="mx-auto h-1.5 w-12 rounded-sm bg-white/95" />
+              <div className="mx-auto h-1 w-8 rounded-sm bg-white/60" />
+            </div>
+          )}
+          <MiniatureSidebarBody
+            dark={isDarkSidebar}
+            pillHeading={isSidebarHeader}
+            ribbonHeading={isEditorial}
+            primaryColor={preset.primaryColor}
+            accentColor={isAccentSidebar ? '#111827' : preset.accentColor}
+            textLight={isDarkSidebar}
+          />
+        </div>
+
+        <div className={`space-y-1.5 ${isDarkRightHeader ? '' : 'p-2'} ${isRight ? 'order-1' : 'order-2'}`}>
+          {!isSidebarHeader && (
+            <div
+              className={isDarkRightHeader ? 'px-2.5 py-2' : 'pb-1'}
+              style={
+                isDarkRightHeader
+                  ? { backgroundColor: preset.primaryColor, borderBottom: `2px solid ${preset.accentColor}` }
+                  : { borderBottom: `1px solid ${isEditorial ? preset.sidebarBgColor : '#e2e8f0'}` }
+              }
+            >
+              <div
+                className={`h-2 w-20 rounded-sm ${isDarkRightHeader ? 'bg-white' : ''}`}
+                style={!isDarkRightHeader ? { backgroundColor: preset.primaryColor } : undefined}
+              />
+              <div
+                className="mt-1 h-1 w-12 rounded-sm"
+                style={{ backgroundColor: isDarkRightHeader ? preset.accentColor : preset.accentColor }}
+              />
+            </div>
+          )}
+
+          <div className={isDarkRightHeader ? 'space-y-1.5 px-2.5' : 'space-y-1.5'}>
+            <div
+              className={`flex items-center gap-1 ${isSidebarHeader ? 'rounded-full bg-slate-100 px-1.5 py-0.5' : ''} ${isEditorial ? 'rounded px-1.5 py-0.5' : ''}`}
+              style={isEditorial ? { backgroundColor: preset.sidebarBgColor } : undefined}
+            >
+              {(isBadges || isSidebarHeader) && (
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: preset.primaryColor }} />
+              )}
+              <div className="h-1.5 w-14 rounded-sm" style={{ backgroundColor: preset.primaryColor }} />
+            </div>
+            <MiniatureTimeline primaryColor={preset.primaryColor} hollow={hollow} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const isExecutive = variant === 'executive-serif';
+  const isModernBar = variant === 'modern-accent-bar';
+  const isAcademic = variant === 'academic-centered' || preset.headerStyle === 'centered';
 
   return (
     <div
@@ -41,60 +249,51 @@ function TemplateMiniature({ slug, hasPhoto }: { slug: string; hasPhoto: boolean
       aria-hidden="true"
     >
       <div
-        className={`mb-2 rounded px-2 py-1.5 ${isCentered ? 'text-center' : ''}`}
-        style={{
-          backgroundColor: isBanner ? preset.primaryColor : '#f8fafc',
-          color: isBanner ? '#ffffff' : preset.primaryColor,
-          borderBottom: isBanner ? 'none' : `2px solid ${preset.accentColor}`,
-        }}
+        className={`mb-2 px-2 py-1.5 ${isAcademic ? 'text-center' : ''}`}
+        style={
+          isModernBar
+            ? { backgroundColor: '#f8fafc', borderLeft: `4px solid ${preset.accentColor}` }
+            : isExecutive
+              ? { borderBottom: `3px double ${preset.accentColor}` }
+              : isAcademic
+                ? { borderTop: `2px solid ${preset.primaryColor}`, borderBottom: `1px solid ${preset.primaryColor}` }
+                : { backgroundColor: '#f8fafc', borderBottom: `2px solid ${preset.accentColor}` }
+        }
       >
-        <div className="flex items-center justify-between gap-2">
-          <div className={isCentered ? 'mx-auto' : ''}>
-            <div className="h-2 w-20 rounded-sm bg-current opacity-85" />
-            <div
-              className="mt-1 h-1.5 w-14 rounded-sm"
-              style={{ backgroundColor: isBanner ? '#cbd5e1' : preset.accentColor }}
-            />
+        <div className={`flex items-center justify-between gap-2 ${isAcademic ? 'flex-col' : ''}`}>
+          <div className={isAcademic ? 'mx-auto flex flex-col items-center' : ''}>
+            <div className="h-2 w-20 rounded-sm" style={{ backgroundColor: preset.primaryColor }} />
+            <div className="mt-1 h-1.5 w-14 rounded-sm" style={{ backgroundColor: preset.accentColor }} />
           </div>
           {hasPhoto && (
-            <div className="h-5 w-5 shrink-0 rounded-full border border-current/30 bg-slate-200/70" />
+            <div className="h-5 w-5 shrink-0 rounded-full border border-slate-300 bg-slate-200/80" />
           )}
         </div>
       </div>
 
-      {isTwoCol ? (
-        <div
-          className={`grid gap-2 ${
-            preset.sidebarPosition === 'right' ? 'grid-cols-[1.6fr_1fr]' : 'grid-cols-[1fr_1.6fr]'
-          }`}
-        >
-          <div className="space-y-1.5 rounded bg-slate-50 p-1.5">
-            <div className="h-1.5 w-10 rounded-sm" style={{ backgroundColor: preset.accentColor }} />
-            <div className="h-1 w-full rounded-sm bg-slate-300" />
-            <div className="h-1 w-4/5 rounded-sm bg-slate-300" />
-            <div className="h-1 w-3/4 rounded-sm bg-slate-300" />
-          </div>
-          <div className="space-y-1.5 p-1">
-            <div className="h-1.5 w-14 rounded-sm" style={{ backgroundColor: preset.primaryColor }} />
-            <div className="h-1 w-full rounded-sm bg-slate-300" />
-            <div className="h-1 w-5/6 rounded-sm bg-slate-300" />
-            <div className="h-1 w-4/5 rounded-sm bg-slate-300" />
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-2 px-1">
-          <div className="space-y-1">
-            <div className="h-1.5 w-16 rounded-sm" style={{ backgroundColor: preset.primaryColor }} />
+      <div className="space-y-2 px-1">
+        <div className="space-y-1">
+          <div className="h-1.5 w-16 rounded-sm" style={{ backgroundColor: preset.primaryColor }} />
+          <div
+            className={`space-y-1 ${isExecutive ? 'border-l-2 pl-1.5' : ''}`}
+            style={isExecutive ? { borderColor: preset.accentColor } : undefined}
+          >
             <div className="h-1 w-full rounded-sm bg-slate-300" />
             <div className="h-1 w-5/6 rounded-sm bg-slate-200" />
           </div>
-          <div className="space-y-1">
-            <div className="h-1.5 w-14 rounded-sm" style={{ backgroundColor: preset.accentColor }} />
-            <div className="h-1 w-full rounded-sm bg-slate-300" />
-            <div className="h-1 w-3/4 rounded-sm bg-slate-200" />
-          </div>
         </div>
-      )}
+        <div className="space-y-1">
+          <div className="h-1.5 w-14 rounded-sm" style={{ backgroundColor: preset.accentColor }} />
+          {isModernBar ? (
+            <MiniatureTimeline primaryColor={preset.primaryColor} hollow />
+          ) : (
+            <>
+              <div className="h-1 w-full rounded-sm bg-slate-300" />
+              <div className="h-1 w-3/4 rounded-sm bg-slate-200" />
+            </>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

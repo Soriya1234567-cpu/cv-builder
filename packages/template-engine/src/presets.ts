@@ -10,6 +10,23 @@ import {
 
 export type HeaderStyle = 'left' | 'centered' | 'banner' | 'split';
 export type SidebarPosition = 'left' | 'right';
+export type LayoutVariant =
+  | 'navy-sidebar-timeline'
+  | 'banner-overlap-gray'
+  | 'navy-sidebar-badges'
+  | 'accent-strip-dark-header'
+  | 'sidebar-header-pills'
+  | 'editorial-framed-ribbon'
+  | 'ats-classic'
+  | 'executive-serif'
+  | 'modern-accent-bar'
+  | 'academic-centered';
+
+export type SidebarBgMode = 'primary' | 'accent' | 'fixed-tint';
+export type PhotoShape = 'circle' | 'framed-square' | 'rounded';
+export type TimelineStyle = 'none' | 'filled-dots' | 'hollow-dots';
+export type HeadingDecoration = 'plain' | 'icon-badge' | 'pill' | 'ribbon';
+export type NameStyle = 'bold' | 'split-weight' | 'editorial-serif';
 
 export interface TemplatePreset {
   slug: string;
@@ -35,16 +52,164 @@ export interface TemplatePreset {
   sidebarPosition: SidebarPosition;
   dividerStyle: ThemeDividerStyle;
   skillStyle: ThemeSkillStyle;
+  layoutVariant: LayoutVariant;
+  sidebarBgMode: SidebarBgMode;
+  sidebarBgColor: string;
+  sidebarTextColor: string;
+  photoShape: PhotoShape;
+  timelineStyle: TimelineStyle;
+  headingDecoration: HeadingDecoration;
+  nameStyle: NameStyle;
 }
 
-type PresetInput = Omit<TemplatePreset, 'engineKey' | 'headerStyle' | 'sidebarPosition' | 'dividerStyle' | 'skillStyle'> & {
+interface VariantDefaults {
+  sidebarBgMode: SidebarBgMode;
+  sidebarBgColor: string;
+  sidebarTextColor: string;
+  photoShape: PhotoShape;
+  timelineStyle: TimelineStyle;
+  headingDecoration: HeadingDecoration;
+  nameStyle: NameStyle;
+}
+
+const VARIANT_DEFAULTS: Record<LayoutVariant, VariantDefaults> = {
+  'navy-sidebar-timeline': {
+    sidebarBgMode: 'primary',
+    sidebarBgColor: '#163853',
+    sidebarTextColor: '#f8fafc',
+    photoShape: 'circle',
+    timelineStyle: 'filled-dots',
+    headingDecoration: 'plain',
+    nameStyle: 'split-weight',
+  },
+  'banner-overlap-gray': {
+    sidebarBgMode: 'fixed-tint',
+    sidebarBgColor: '#e5e7eb',
+    sidebarTextColor: '#1e293b',
+    photoShape: 'circle',
+    timelineStyle: 'hollow-dots',
+    headingDecoration: 'icon-badge',
+    nameStyle: 'bold',
+  },
+  'navy-sidebar-badges': {
+    sidebarBgMode: 'primary',
+    sidebarBgColor: '#12314a',
+    sidebarTextColor: '#ffffff',
+    photoShape: 'circle',
+    timelineStyle: 'filled-dots',
+    headingDecoration: 'icon-badge',
+    nameStyle: 'bold',
+  },
+  'accent-strip-dark-header': {
+    sidebarBgMode: 'accent',
+    sidebarBgColor: '#facc15',
+    sidebarTextColor: '#111827',
+    photoShape: 'circle',
+    timelineStyle: 'filled-dots',
+    headingDecoration: 'plain',
+    nameStyle: 'bold',
+  },
+  'sidebar-header-pills': {
+    sidebarBgMode: 'primary',
+    sidebarBgColor: '#1b3140',
+    sidebarTextColor: '#ffffff',
+    photoShape: 'circle',
+    timelineStyle: 'none',
+    headingDecoration: 'pill',
+    nameStyle: 'bold',
+  },
+  'editorial-framed-ribbon': {
+    sidebarBgMode: 'fixed-tint',
+    sidebarBgColor: '#edd8d8',
+    sidebarTextColor: '#2c1f21',
+    photoShape: 'framed-square',
+    timelineStyle: 'none',
+    headingDecoration: 'ribbon',
+    nameStyle: 'editorial-serif',
+  },
+  'ats-classic': {
+    sidebarBgMode: 'fixed-tint',
+    sidebarBgColor: '#f8fafc',
+    sidebarTextColor: '#0f172a',
+    photoShape: 'rounded',
+    timelineStyle: 'none',
+    headingDecoration: 'plain',
+    nameStyle: 'bold',
+  },
+  'executive-serif': {
+    sidebarBgMode: 'fixed-tint',
+    sidebarBgColor: '#f8fafc',
+    sidebarTextColor: '#0f172a',
+    photoShape: 'rounded',
+    timelineStyle: 'none',
+    headingDecoration: 'plain',
+    nameStyle: 'editorial-serif',
+  },
+  'modern-accent-bar': {
+    sidebarBgMode: 'fixed-tint',
+    sidebarBgColor: '#f8fafc',
+    sidebarTextColor: '#0f172a',
+    photoShape: 'circle',
+    timelineStyle: 'hollow-dots',
+    headingDecoration: 'plain',
+    nameStyle: 'split-weight',
+  },
+  'academic-centered': {
+    sidebarBgMode: 'fixed-tint',
+    sidebarBgColor: '#f8fafc',
+    sidebarTextColor: '#0f172a',
+    photoShape: 'rounded',
+    timelineStyle: 'none',
+    headingDecoration: 'plain',
+    nameStyle: 'bold',
+  },
+};
+
+type OptionalDesignFields =
+  | 'engineKey'
+  | 'headerStyle'
+  | 'sidebarPosition'
+  | 'dividerStyle'
+  | 'skillStyle'
+  | 'layoutVariant'
+  | 'sidebarBgMode'
+  | 'sidebarBgColor'
+  | 'sidebarTextColor'
+  | 'photoShape'
+  | 'timelineStyle'
+  | 'headingDecoration'
+  | 'nameStyle';
+
+type PresetInput = Omit<TemplatePreset, OptionalDesignFields> & {
   headerStyle?: HeaderStyle;
   sidebarPosition?: SidebarPosition;
   dividerStyle?: ThemeDividerStyle;
   skillStyle?: ThemeSkillStyle;
+  layoutVariant?: LayoutVariant;
+  sidebarBgMode?: SidebarBgMode;
+  sidebarBgColor?: string;
+  sidebarTextColor?: string;
+  photoShape?: PhotoShape;
+  timelineStyle?: TimelineStyle;
+  headingDecoration?: HeadingDecoration;
+  nameStyle?: NameStyle;
 };
 
 function definePreset(input: PresetInput): TemplatePreset {
+  const defaultVariant: LayoutVariant =
+    input.columns === 2
+      ? 'navy-sidebar-timeline'
+      : input.style === 'executive'
+        ? 'executive-serif'
+        : input.style === 'academic'
+          ? 'academic-centered'
+          : input.style === 'modern'
+            ? 'modern-accent-bar'
+            : 'ats-classic';
+
+  const layoutVariant = input.layoutVariant ?? defaultVariant;
+  const variantDefaults = VARIANT_DEFAULTS[layoutVariant];
+
   const defaultHeader: HeaderStyle =
     input.style === 'creative'
       ? 'banner'
@@ -65,6 +230,20 @@ function definePreset(input: PresetInput): TemplatePreset {
     skillStyle:
       input.skillStyle ??
       (input.isAtsFriendly && input.columns === 1 ? 'list' : input.style === 'modern' ? 'tags' : 'bars'),
+    layoutVariant,
+    sidebarBgMode: input.sidebarBgMode ?? variantDefaults.sidebarBgMode,
+    sidebarBgColor:
+      input.sidebarBgColor ??
+      (variantDefaults.sidebarBgMode === 'primary'
+        ? input.primaryColor
+        : variantDefaults.sidebarBgMode === 'accent'
+          ? input.accentColor
+          : variantDefaults.sidebarBgColor),
+    sidebarTextColor: input.sidebarTextColor ?? variantDefaults.sidebarTextColor,
+    photoShape: input.photoShape ?? variantDefaults.photoShape,
+    timelineStyle: input.timelineStyle ?? variantDefaults.timelineStyle,
+    headingDecoration: input.headingDecoration ?? variantDefaults.headingDecoration,
+    nameStyle: input.nameStyle ?? variantDefaults.nameStyle,
   };
 }
 
@@ -130,6 +309,9 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     primaryColor: '#111827',
     accentColor: '#1d4ed8',
     skillStyle: 'list',
+    layoutVariant: 'modern-accent-bar',
+    timelineStyle: 'none',
+    nameStyle: 'bold',
   }),
   definePreset({
     slug: 'phnom-penh-modern',
@@ -148,9 +330,12 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     isPremium: false,
     supportsKhmer: true,
     supportsEnglish: true,
-    primaryColor: '#0f172a',
+    primaryColor: '#2a3441',
     accentColor: '#0ea5e9',
     headerStyle: 'banner',
+    layoutVariant: 'banner-overlap-gray',
+    sidebarBgColor: '#e5e7eb',
+    sidebarTextColor: '#1e293b',
   }),
   definePreset({
     slug: 'metro-split',
@@ -173,6 +358,7 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     accentColor: '#6366f1',
     sidebarPosition: 'right',
     skillStyle: 'tags',
+    layoutVariant: 'navy-sidebar-timeline',
   }),
   definePreset({
     slug: 'angkor-professional',
@@ -194,6 +380,7 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     primaryColor: '#1e3a8a',
     accentColor: '#2563eb',
     headerStyle: 'split',
+    layoutVariant: 'modern-accent-bar',
   }),
   definePreset({
     slug: 'cambodia-corporate',
@@ -232,8 +419,9 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     isPremium: true,
     supportsKhmer: true,
     supportsEnglish: true,
-    primaryColor: '#172554',
+    primaryColor: '#163853',
     accentColor: '#3b82f6',
+    layoutVariant: 'navy-sidebar-timeline',
   }),
   definePreset({
     slug: 'bayon-minimal',
@@ -254,6 +442,8 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     supportsEnglish: true,
     primaryColor: '#18181b',
     accentColor: '#52525b',
+    headerStyle: 'centered',
+    layoutVariant: 'academic-centered',
   }),
   definePreset({
     slug: 'nordic-line',
@@ -274,6 +464,7 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     supportsEnglish: true,
     primaryColor: '#27272a',
     accentColor: '#0d9488',
+    layoutVariant: 'modern-accent-bar',
   }),
   definePreset({
     slug: 'chaktomuk-creative',
@@ -292,9 +483,12 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     isPremium: true,
     supportsKhmer: true,
     supportsEnglish: true,
-    primaryColor: '#312e81',
-    accentColor: '#ec4899',
+    primaryColor: '#111111',
+    accentColor: '#facc15',
     skillStyle: 'dots',
+    layoutVariant: 'accent-strip-dark-header',
+    sidebarBgColor: '#facc15',
+    sidebarTextColor: '#111827',
   }),
   definePreset({
     slug: 'studio-coral',
@@ -313,10 +507,13 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     isPremium: true,
     supportsKhmer: true,
     supportsEnglish: true,
-    primaryColor: '#431407',
+    primaryColor: '#7c2d12',
     accentColor: '#f97316',
     sidebarPosition: 'right',
     skillStyle: 'tags',
+    layoutVariant: 'editorial-framed-ribbon',
+    sidebarBgColor: '#fbe4d8',
+    sidebarTextColor: '#431407',
   }),
   definePreset({
     slug: 'mekong-executive',
@@ -377,6 +574,7 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     supportsEnglish: true,
     primaryColor: '#1e3a8a',
     accentColor: '#10b981',
+    layoutVariant: 'modern-accent-bar',
   }),
   definePreset({
     slug: 'intern-spotlight',
@@ -395,8 +593,9 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     isPremium: false,
     supportsKhmer: true,
     supportsEnglish: true,
-    primaryColor: '#0f766e',
+    primaryColor: '#1b3140',
     accentColor: '#14b8a6',
+    layoutVariant: 'sidebar-header-pills',
   }),
   definePreset({
     slug: 'fresh-grad-launchpad',
@@ -435,8 +634,9 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     isPremium: false,
     supportsKhmer: true,
     supportsEnglish: true,
-    primaryColor: '#334155',
+    primaryColor: '#12314a',
     accentColor: '#2563eb',
+    layoutVariant: 'navy-sidebar-badges',
   }),
   definePreset({
     slug: 'scholar-cv',
@@ -477,6 +677,8 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     supportsEnglish: true,
     primaryColor: '#1e293b',
     accentColor: '#0369a1',
+    headerStyle: 'centered',
+    layoutVariant: 'executive-serif',
   }),
   definePreset({
     slug: 'dev-stack-pro',
@@ -519,6 +721,7 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     primaryColor: '#09090b',
     accentColor: '#22c55e',
     skillStyle: 'tags',
+    layoutVariant: 'sidebar-header-pills',
   }),
   definePreset({
     slug: 'civil-blueprint',
@@ -539,6 +742,7 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     supportsEnglish: true,
     primaryColor: '#1e293b',
     accentColor: '#ea580c',
+    layoutVariant: 'modern-accent-bar',
   }),
   definePreset({
     slug: 'growth-marketer',
@@ -560,6 +764,9 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     primaryColor: '#3b0764',
     accentColor: '#a855f7',
     headerStyle: 'banner',
+    layoutVariant: 'banner-overlap-gray',
+    sidebarBgColor: '#f3e8ff',
+    sidebarTextColor: '#2e1065',
   }),
   definePreset({
     slug: 'ledger-finance',
@@ -580,6 +787,7 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     supportsEnglish: true,
     primaryColor: '#064e3b',
     accentColor: '#059669',
+    layoutVariant: 'executive-serif',
   }),
   definePreset({
     slug: 'clinical-care',
@@ -600,6 +808,7 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     supportsEnglish: true,
     primaryColor: '#0c4a6e',
     accentColor: '#0ea5e9',
+    layoutVariant: 'modern-accent-bar',
   }),
   definePreset({
     slug: 'ngo-impact',
@@ -620,6 +829,7 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     supportsEnglish: true,
     primaryColor: '#14532d',
     accentColor: '#16a34a',
+    layoutVariant: 'modern-accent-bar',
   }),
   definePreset({
     slug: 'hospitality-welcome',
@@ -638,8 +848,11 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     isPremium: false,
     supportsKhmer: true,
     supportsEnglish: true,
-    primaryColor: '#78350f',
-    accentColor: '#d97706',
+    primaryColor: '#5c3138',
+    accentColor: '#9d4e56',
+    layoutVariant: 'editorial-framed-ribbon',
+    sidebarBgColor: '#edd8d8',
+    sidebarTextColor: '#2c1f21',
   }),
   definePreset({
     slug: 'public-service-kh',
@@ -660,6 +873,8 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     supportsEnglish: true,
     primaryColor: '#1e3a8a',
     accentColor: '#dc2626',
+    headerStyle: 'centered',
+    layoutVariant: 'academic-centered',
   }),
   definePreset({
     slug: 'global-europass-clean',
@@ -680,6 +895,7 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     supportsEnglish: true,
     primaryColor: '#1e293b',
     accentColor: '#2563eb',
+    layoutVariant: 'modern-accent-bar',
   }),
   definePreset({
     slug: 'remote-async',
@@ -700,6 +916,8 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     supportsEnglish: true,
     primaryColor: '#0f172a',
     accentColor: '#06b6d4',
+    headerStyle: 'centered',
+    layoutVariant: 'academic-centered',
   }),
   definePreset({
     slug: 'freelance-portfolio',
@@ -721,6 +939,7 @@ export const TEMPLATE_PRESETS: TemplatePreset[] = [
     primaryColor: '#1f2937',
     accentColor: '#8b5cf6',
     skillStyle: 'tags',
+    layoutVariant: 'navy-sidebar-badges',
   }),
 ];
 

@@ -72,4 +72,51 @@ describe('template-engine', () => {
     assert.ok(rendered.css.includes('minmax(0, 35fr) minmax(0, 65fr)'));
     assert.ok(rendered.css.includes('.cvb-sidebar, .cvb-main {\n  min-width: 0;\n}'));
   });
+
+  it('renders structurally distinct layouts across the 6 visual archetypes', () => {
+    const doc = createEmptyResumeDocument('en');
+    doc.basics.name = 'Estelle Darcy';
+    doc.basics.title = 'Marketing Director';
+    doc.basics.email = 'estelle@example.com';
+    doc.basics.photoUrl = 'https://example.com/photo.jpg';
+    doc.summary = 'Experienced leader driving brand growth.';
+    doc.work.push({
+      id: 'w1',
+      company: 'Borcelle Studio',
+      position: 'Marketing Manager',
+      startDate: '2022',
+      current: true,
+      summary: 'Led cross-channel campaigns.',
+      highlights: ['Increased conversion by 35%'],
+    });
+    doc.skills.push({ id: 's1', name: 'Brand Strategy', level: 'Expert' });
+
+    const navyTimeline = renderResumeHtml({ document: doc, templateKey: 'corporate-navy' });
+    assert.ok(navyTimeline.html.includes('cvb-bleed'));
+    assert.ok(navyTimeline.html.includes('cvb-name-split-weight'));
+    assert.ok(navyTimeline.html.includes('cvb-timeline-item'));
+
+    const bannerOverlap = renderResumeHtml({ document: doc, templateKey: 'phnom-penh-modern' });
+    assert.ok(bannerOverlap.html.includes('cvb-banner-layout'));
+    assert.ok(bannerOverlap.html.includes('cvb-sidebar-photo-overlap'));
+    assert.ok(bannerOverlap.html.includes('cvb-sec-ico'));
+
+    const navyBadges = renderResumeHtml({ document: doc, templateKey: 'first-career-grid' });
+    assert.ok(navyBadges.html.includes('cvb-variant-navy-sidebar-badges'));
+    assert.ok(navyBadges.html.includes('cvb-sec-ico'));
+
+    const accentDarkHeader = renderResumeHtml({ document: doc, templateKey: 'chaktomuk-creative' });
+    assert.ok(accentDarkHeader.html.includes('cvb-header-dark-block'));
+    assert.ok(accentDarkHeader.css.includes('#facc15'));
+
+    const sidebarPills = renderResumeHtml({ document: doc, templateKey: 'intern-spotlight' });
+    assert.ok(sidebarPills.html.includes('cvb-sidebar-header-block'));
+    assert.ok(sidebarPills.html.indexOf('cvb-sidebar-header-block') > sidebarPills.html.indexOf('cvb-sidebar'));
+    assert.ok(sidebarPills.css.includes('border-radius: 9999px'));
+
+    const editorialBlush = renderResumeHtml({ document: doc, templateKey: 'hospitality-welcome' });
+    assert.ok(editorialBlush.html.includes('cvb-photo-framed-square'));
+    assert.ok(editorialBlush.html.includes('cvb-name-editorial-serif'));
+    assert.ok(editorialBlush.css.includes('#edd8d8'));
+  });
 });
