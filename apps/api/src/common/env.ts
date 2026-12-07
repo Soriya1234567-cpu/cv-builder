@@ -15,7 +15,7 @@ export interface ApiEnvConfig {
 
 /** Reads runtime environment configuration with safe development defaults. */
 export function getApiEnv(): ApiEnvConfig {
-  const port = Number(process.env.API_PORT ?? 4000);
+  const port = Number(process.env.API_PORT ?? process.env.PORT ?? 4000);
   const sessionTtlDays = Number(process.env.SESSION_TTL_DAYS ?? 30);
 
   return {
