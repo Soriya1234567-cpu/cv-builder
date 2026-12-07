@@ -74,20 +74,40 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await response.json()) as T;
 }
 
+export const AUTH_CHANGED_EVENT = 'cvb:auth-changed';
+
+export function notifyAuthChanged(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
+  }
+}
+
 export const authApi = {
   me: () => request<AuthMeResponse>('/auth/me'),
-  login: (body: LoginRequest) =>
-    request<LoginResponse>('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
+  login: async (body: LoginRequest) => {
+    const res = await request<LoginResponse>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+    notifyAuthChanged();
+    return res;
+  },
   register: (body: RegisterRequest) =>
     request<RegisterResponse>('/auth/register', { method: 'POST', body: JSON.stringify(body) }),
-  logout: () => request<void>('/auth/logout', { method: 'POST' }),
+  logout: async () => {
+    await request<void>('/auth/logout', { method: 'POST' });
+    notifyAuthChanged();
+  },
   verifyEmail: (token: string) =>
     request<{ verified: boolean }>('/auth/verify-email', { method: 'POST', body: JSON.stringify({ token }) }),
   forgotPassword: (email: string) =>
     request<{ sent: boolean }>('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
   resetPassword: (body: { token: string; password: string }) =>
     request<{ reset: boolean }>('/auth/reset-password', { method: 'POST', body: JSON.stringify(body) }),
-  deleteAccount: () => request<void>('/auth/account', { method: 'DELETE' }),
+  deleteAccount: async () => {
+    await request<void>('/auth/account', { method: 'DELETE' });
+    notifyAuthChanged();
+  },
 };
 
 export const guestDraftApi = {
@@ -185,6 +205,29 @@ export const exportsApi = {
     request<PdfExportJobResponse>(`/exports/${encodeURIComponent(downloadId)}`),
   getDownloadUrl: (downloadId: string) =>
     `${API_BASE_URL}/exports/${encodeURIComponent(downloadId)}/file`,
+  downloadFileBlob: async (downloadId: string): Promise<{ blob: Blob; filename: string }> => {
+    const response = await fetch(`${API_BASE_URL}/exports/${encodeURIComponent(downloadId)}/file`, {
+      credentials: 'include',
+    });
+    if (!response.ok) {
+      let message = 'Failed to download PDF';
+      let code: string | undefined;
+      try {
+        const errBody = (await response.json()) as { message?: string; code?: string };
+        message = errBody.message ?? message;
+        code = errBody.code;
+      } catch {
+        // Ignore non-JSON error bodies.
+      }
+      throw new ApiClientError(message, response.status, code);
+    }
+    const disposition = response.headers.get('content-disposition') ?? '';
+    const match = /filename="?([^";]+)"?/i.exec(disposition);
+    return {
+      blob: await response.blob(),
+      filename: match?.[1] ?? 'resume.pdf',
+    };
+  },
 };
 
 export const paymentsApi = {

@@ -16,6 +16,7 @@ COPY apps/admin/package.json ./apps/admin/
 COPY packages ./packages
 
 RUN npm ci --workspace=@cv-builder/api --include-workspace-root || npm install --workspace=@cv-builder/api --include-workspace-root
+RUN npx playwright install chromium --with-deps
 
 COPY apps/api ./apps/api
 RUN npx prisma generate --schema=apps/api/prisma/schema.prisma

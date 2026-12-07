@@ -17,6 +17,7 @@ COPY apps/admin/package.json ./apps/admin/
 COPY packages ./packages
 
 RUN npm ci --workspace=@cv-builder/pdf --include-workspace-root || npm install --workspace=@cv-builder/pdf --include-workspace-root
+RUN npx playwright install chromium --with-deps
 RUN npx turbo run build --filter=@cv-builder/pdf
 
 ENV NODE_ENV=production

@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Button, Input, Label } from '@cv-builder/ui';
 import { AuthCard } from '@/components/auth-card';
 import { useI18n } from '@/i18n/context';
@@ -10,6 +11,7 @@ import { getGuestToken } from '@/lib/guest-draft';
 
 /** Registration page that links any existing guest CV draft token upon signup. */
 export default function RegisterPage(): React.JSX.Element {
+  const router = useRouter();
   const { messages } = useI18n();
   const { auth } = messages;
 
@@ -23,8 +25,14 @@ export default function RegisterPage(): React.JSX.Element {
   const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
+    authApi
+      .me()
+      .then(() => {
+        router.replace('/dashboard');
+      })
+      .catch(() => undefined);
     setGuestToken(getGuestToken());
-  }, []);
+  }, [router]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();

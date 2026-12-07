@@ -22,6 +22,13 @@ export default function LoginPage(): React.JSX.Element {
   const [submitting, setSubmitting] = React.useState(false);
 
   React.useEffect(() => {
+    authApi
+      .me()
+      .then(() => {
+        router.replace('/dashboard');
+      })
+      .catch(() => undefined);
+
     setGuestToken(getGuestToken());
     const params = new URLSearchParams(window.location.search);
     const oauthError = params.get('error');
@@ -30,7 +37,7 @@ export default function LoginPage(): React.JSX.Element {
     } else if (oauthError) {
       setError(auth.googleAuthFailedError);
     }
-  }, [auth.googleAuthFailedError, auth.googleNotConfiguredError]);
+  }, [auth.googleAuthFailedError, auth.googleNotConfiguredError, router]);
 
   const googleAuthHref = guestToken
     ? `${API_BASE_URL}/auth/google?guestToken=${encodeURIComponent(guestToken)}`

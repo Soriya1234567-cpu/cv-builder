@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Download, LayoutTemplate, Lock, Printer } from 'lucide-react';
 import {
   createEmptyResumeDocument,
@@ -12,7 +12,7 @@ import {
   type ResumeDocument,
   type ResumeThemeConfig,
 } from '@cv-builder/resume-schema';
-import { getTemplatePreset, resolveTemplateTheme } from '@cv-builder/template-engine';
+import { getTemplatePreset, renderResumeHtml, resolveTemplateTheme } from '@cv-builder/template-engine';
 import type {
   BillingEntitlementsResponse,
   KhqrCheckoutResponse,
@@ -31,6 +31,7 @@ import { TemplateGallery } from '@/components/templates/template-gallery';
 import { useI18n } from '@/i18n/context';
 import {
   ApiClientError,
+  authApi,
   exportsApi,
   guestDraftApi,
   paymentsApi,
@@ -57,12 +58,15 @@ type DesktopPane = 'edit' | 'templates' | 'customize' | 'versions';
 type MobileTab = 'edit' | 'preview' | 'templates' | 'customize' | 'save';
 
 function BuilderWorkspace(): React.JSX.Element {
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const resumeId = searchParams.get('id');
+  const queryResumeId = searchParams.get('id');
   const queryTemplateSlug = searchParams.get('template');
   const { locale, messages } = useI18n();
   const { builder } = messages;
 
+  const [resumeId, setResumeId] = React.useState<string | null>(queryResumeId);
+  const [isAuthenticated, setIsAuthenticated] = React.useState(false);
   const [title, setTitle] = React.useState('');
   const [templateId, setTemplateId] = React.useState<string | null>(null);
   const [templateSlug, setTemplateSlug] = React.useState<string>('classic-clean');
@@ -85,7 +89,11 @@ function BuilderWorkspace(): React.JSX.Element {
   const hydratedRef = React.useRef(false);
   const syncTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const previewIframeRef = React.useRef<HTMLIFrameElement | null>(null);
-  const recoveryKey = getRecoveryKey(resumeId);
+  const recoveryKey = getRecoveryKey(queryResumeId);
+
+  React.useEffect(() => {
+    setResumeId(queryResumeId);
+  }, [queryResumeId]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -103,26 +111,51 @@ function BuilderWorkspace(): React.JSX.Element {
         // Keep local 32-preset catalog when API is offline.
       }
 
-      paymentsApi
-        .getEntitlements()
-        .then((ent) => {
-          if (!cancelled) setEntitlements(ent);
-        })
-        .catch(() => {
-          if (!cancelled) setEntitlements(null);
-        });
+      const signedIn = await authApi
+        .me()
+        .then(() => true)
+        .catch(() => false);
+      if (cancelled) return;
+      setIsAuthenticated(signedIn);
+
+      if (signedIn) {
+        paymentsApi
+          .getEntitlements()
+          .then((ent) => {
+            if (!cancelled) setEntitlements(ent);
+          })
+          .catch(() => {
+            if (!cancelled) setEntitlements(null);
+          });
+      } else {
+        setEntitlements(null);
+      }
 
       const localSnap = await readRecoverySnapshot(recoveryKey);
       let serverUpdatedAt = '';
       let loadedFromServer = false;
       let resolvedSlug = queryTemplateSlug ?? 'classic-clean';
       let resolvedTemplateId: string | null = null;
+      let targetResumeId = queryResumeId;
 
-      if (resumeId) {
+      if (signedIn && !targetResumeId && !queryTemplateSlug) {
+        try {
+          const listRes = await resumesApi.list();
+          if (cancelled) return;
+          if (listRes.resumes.length > 0) {
+            targetResumeId = listRes.resumes[0].id;
+            setResumeId(targetResumeId);
+          }
+        } catch {
+          // Fall back to local/guest draft if listing fails.
+        }
+      }
+
+      if (targetResumeId) {
         try {
           const [res, ver] = await Promise.all([
-            resumesApi.getById(resumeId),
-            resumesApi.listVersions(resumeId),
+            resumesApi.getById(targetResumeId),
+            resumesApi.listVersions(targetResumeId),
           ]);
           if (cancelled) return;
           setTitle(res.resume.title);
@@ -207,7 +240,7 @@ function BuilderWorkspace(): React.JSX.Element {
       cancelled = true;
       if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
     };
-  }, [resumeId, queryTemplateSlug, recoveryKey, locale]);
+  }, [queryResumeId, queryTemplateSlug, recoveryKey, locale]);
 
   const syncToServer = React.useCallback(
     async (
@@ -324,8 +357,43 @@ function BuilderWorkspace(): React.JSX.Element {
     }
   }
 
+  async function ensureCloudResume(): Promise<string | null> {
+    if (resumeId) return resumeId;
+    if (!isAuthenticated) return null;
+
+    const created = await resumesApi.create({
+      title: title.trim() || document.basics.name || 'Untitled Resume',
+      locale,
+      templateId: templateId ?? undefined,
+      document,
+      themeConfig: theme,
+    });
+    const nextId = created.resume.id;
+    setResumeId(nextId);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('id', nextId);
+    router.replace(`/builder?${params.toString()}`);
+    return nextId;
+  }
+
+  async function triggerPdfDownload(downloadId: string): Promise<void> {
+    const { blob, filename } = await exportsApi.downloadFileBlob(downloadId);
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      const link = window.document.createElement('a');
+      link.href = objectUrl;
+      link.download = filename;
+      window.document.body.appendChild(link);
+      link.click();
+      window.document.body.removeChild(link);
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    }
+  }
+
   async function handleStartUnlockCheckout(): Promise<void> {
-    if (!resumeId) {
+    const targetResumeId = await ensureCloudResume().catch(() => null);
+    if (!targetResumeId) {
       setExportError(messages.billing.signInRequired);
       return;
     }
@@ -336,7 +404,7 @@ function BuilderWorkspace(): React.JSX.Element {
         provider: 'KHQR',
         ...(templateId ? { templateId } : {}),
         templateSlug,
-        resumeId,
+        resumeId: targetResumeId,
       });
       setKhqrCheckout(created);
     } catch (err) {
@@ -345,29 +413,38 @@ function BuilderWorkspace(): React.JSX.Element {
   }
 
   async function handleExportPdf(): Promise<void> {
-    if (!resumeId) {
-      setExportError(builder.exportRequiresAccount);
-      return;
-    }
-
     setExporting(true);
     setExportError(null);
     try {
-      await syncToServer(title, document, theme);
-      let job = await exportsApi.createPdfExport(resumeId, {
+      const targetResumeId = await ensureCloudResume();
+      if (!targetResumeId) {
+        setExportError(builder.exportRequiresAccount);
+        return;
+      }
+
+      await resumesApi.autosave(targetResumeId, {
+        title: title.trim() || document.basics.name || 'Untitled Resume',
+        locale,
+        document,
+        themeConfig: theme,
+      });
+
+      let job = await exportsApi.createPdfExport(targetResumeId, {
         templateId: templateId ?? undefined,
         templateSlug,
       });
       setExportJob(job);
 
-      for (let attempt = 0; attempt < 20; attempt += 1) {
+      for (let attempt = 0; attempt < 45; attempt += 1) {
         if (job.status === 'COMPLETED' || job.status === 'FAILED') break;
-        await new Promise((resolve) => setTimeout(resolve, 600));
+        await new Promise((resolve) => setTimeout(resolve, 800));
         job = await exportsApi.getExportStatus(job.downloadId);
         setExportJob(job);
       }
 
-      if (job.status === 'FAILED') {
+      if (job.status === 'COMPLETED') {
+        await triggerPdfDownload(job.downloadId);
+      } else {
         setExportError(job.errorMessage ?? builder.exportFailed);
       }
     } catch (err) {
@@ -383,7 +460,41 @@ function BuilderWorkspace(): React.JSX.Element {
   }
 
   function handleBrowserPrint(): void {
-    previewIframeRef.current?.contentWindow?.print();
+    const rendered = renderResumeHtml({
+      document,
+      templateKey: templateSlug,
+      themeConfig: theme,
+      includeFontLinks: true,
+    });
+
+    const popup = window.open('', '_blank', 'width=900,height=1100');
+    if (popup) {
+      popup.document.open();
+      popup.document.write(rendered.fullHtml);
+      popup.document.close();
+      popup.focus();
+      setTimeout(() => {
+        popup.print();
+      }, 300);
+      return;
+    }
+
+    const iframe = window.document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.srcdoc = rendered.fullHtml;
+    iframe.onload = () => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+      setTimeout(() => {
+        iframe.remove();
+      }, 1500);
+    };
+    window.document.body.appendChild(iframe);
   }
 
   function handleRestoreRecovery(): void {
@@ -455,7 +566,7 @@ function BuilderWorkspace(): React.JSX.Element {
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
-      {!resumeId && (
+      {!resumeId && !isAuthenticated && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
           <div className="space-y-0.5">
             <Badge>{builder.badge}</Badge>
@@ -490,8 +601,8 @@ function BuilderWorkspace(): React.JSX.Element {
         <div className="min-w-[240px] flex-1 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold text-slate-900">{builder.title}</h1>
-            <Badge variant={resumeId ? 'default' : 'secondary'}>
-              {resumeId ? builder.cloudBadge : builder.badge}
+            <Badge variant={resumeId || isAuthenticated ? 'default' : 'secondary'}>
+              {resumeId || isAuthenticated ? builder.cloudBadge : builder.badge}
             </Badge>
             <Badge variant="outline">
               {builder.templateLabel}: {activeTemplateName}
@@ -521,7 +632,7 @@ function BuilderWorkspace(): React.JSX.Element {
             {builder.saveNow}
           </Button>
 
-          {resumeId ? (
+          {resumeId || isAuthenticated ? (
             isActiveTemplateLocked ? (
               <Button type="button" size="sm" onClick={() => void handleStartUnlockCheckout()}>
                 <Lock className="h-4 w-4" aria-hidden="true" />
@@ -541,10 +652,13 @@ function BuilderWorkspace(): React.JSX.Element {
           )}
 
           {exportJob?.status === 'COMPLETED' && (
-            <Button type="button" size="sm" variant="secondary" asChild>
-              <a href={exportsApi.getDownloadUrl(exportJob.downloadId)} target="_blank" rel="noreferrer">
-                {builder.downloadPdfReady}
-              </a>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => void triggerPdfDownload(exportJob.downloadId)}
+            >
+              {builder.downloadPdfReady}
             </Button>
           )}
 
@@ -736,7 +850,7 @@ function BuilderWorkspace(): React.JSX.Element {
             </div>
           )}
 
-          {!resumeId && (
+          {!resumeId && !isAuthenticated && (
             <div className={`${mobileTab === 'save' ? 'block' : 'hidden'} lg:hidden`}>
               <Card>
                 <CardContent className="space-y-3 pt-6">
