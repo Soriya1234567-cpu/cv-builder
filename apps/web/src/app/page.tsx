@@ -5,11 +5,25 @@ import Link from 'next/link';
 import { ArrowRight, FileCheck2, Languages, Layers } from 'lucide-react';
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@cv-builder/ui';
 import { useI18n } from '@/i18n/context';
+import { AUTH_CHANGED_EVENT, authApi } from '@/lib/api-client';
 
 /** Public landing page introducing guest-first bilingual CV creation. */
 export default function HomePage(): React.JSX.Element {
   const { messages } = useI18n();
-  const { landing } = messages;
+  const { landing, nav } = messages;
+  const [signedIn, setSignedIn] = React.useState<boolean | null>(null);
+
+  React.useEffect(() => {
+    const checkSession = (): void => {
+      authApi
+        .me()
+        .then(() => setSignedIn(true))
+        .catch(() => setSignedIn(false));
+    };
+    checkSession();
+    window.addEventListener(AUTH_CHANGED_EVENT, checkSession);
+    return () => window.removeEventListener(AUTH_CHANGED_EVENT, checkSession);
+  }, []);
 
   const features = [
     {
@@ -38,13 +52,19 @@ export default function HomePage(): React.JSX.Element {
         <div className="flex flex-wrap gap-3 pt-2">
           <Button size="lg" asChild>
             <Link href="/builder">
-              <span>{landing.primaryCta}</span>
+              <span>{signedIn ? nav.builder : landing.primaryCta}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </Button>
-          <Button size="lg" variant="outline" asChild>
-            <Link href="/login">{landing.secondaryCta}</Link>
-          </Button>
+          {signedIn === true ? (
+            <Button size="lg" variant="outline" asChild>
+              <Link href="/dashboard">{nav.dashboard}</Link>
+            </Button>
+          ) : signedIn === false ? (
+            <Button size="lg" variant="outline" asChild>
+              <Link href="/login">{landing.secondaryCta}</Link>
+            </Button>
+          ) : null}
         </div>
       </section>
 

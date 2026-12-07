@@ -16,6 +16,7 @@ export default function DashboardPage(): React.JSX.Element {
   const { dashboard, nav } = messages;
 
   const [user, setUser] = React.useState<AuthUser | null>(null);
+  const [authLoaded, setAuthLoaded] = React.useState(false);
   const [resumes, setResumes] = React.useState<ResumeSummary[]>([]);
   const [creating, setCreating] = React.useState(false);
   const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
@@ -31,6 +32,9 @@ export default function DashboardPage(): React.JSX.Element {
       .catch(() => {
         setUser(null);
         setResumes([]);
+      })
+      .finally(() => {
+        setAuthLoaded(true);
       });
   }, []);
 
@@ -104,10 +108,14 @@ export default function DashboardPage(): React.JSX.Element {
 
       <Card>
         <CardHeader>
-          <CardTitle>{user ? `${dashboard.signedInAs}: ${user.email}` : nav.login}</CardTitle>
-          <CardDescription>{user ? user.fullName ?? user.email : dashboard.guestSessionNote}</CardDescription>
+          <CardTitle>
+            {user ? `${dashboard.signedInAs}: ${user.email}` : authLoaded ? nav.login : dashboard.title}
+          </CardTitle>
+          <CardDescription>
+            {user ? user.fullName ?? user.email : authLoaded ? dashboard.guestSessionNote : dashboard.subtitle}
+          </CardDescription>
         </CardHeader>
-        {!user && (
+        {authLoaded && !user && (
           <CardContent className="flex gap-3">
             <Button asChild>
               <Link href="/login">{nav.login}</Link>
