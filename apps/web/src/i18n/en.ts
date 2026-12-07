@@ -63,6 +63,8 @@ export const enMessages: WebMessages = {
     registerSuccessNotice: 'Account created. Please check your inbox to verify your email.',
     backToLogin: 'Back to sign in',
     genericError: 'Something went wrong. Please try again.',
+    googleNotConfiguredError: 'Google sign-in is not configured on this server yet. Please sign in with email and password.',
+    googleAuthFailedError: 'Google sign-in could not be completed. Please try again.',
     agreementPrefix: 'By creating an account, you agree to our',
     andWord: 'and',
   },

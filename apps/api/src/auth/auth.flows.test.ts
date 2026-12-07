@@ -269,4 +269,109 @@ describe('Auth flows, guard & schemas', () => {
     assert.equal(resetPasswordSchema.safeParse({ token: 'short', password: '123' }).success, false);
     assert.equal(guestDraftSaveSchema.safeParse({ guestToken: 'abc', document: {} }).success, false);
   });
+
+  it('signs in or registers via Google OAuth, links email, attaches guest drafts, and rejects unverified emails', async () => {
+    const auditActions: string[] = [];
+    let attachedWhere: Record<string, unknown> | null = null;
+    let updatedGoogleId: string | null = null;
+
+    const tx = {
+      user: {
+        create: async ({ data }: { data: { email: string; googleId: string } }) => ({
+          id: 'user_g1',
+          email: data.email,
+          googleId: data.googleId,
+          role: 'USER',
+          emailVerifiedAt: new Date(),
+          deletedAt: null,
+          profile: { fullName: 'Google User' },
+        }),
+        update: async ({ data }: { data: { googleId?: string } }) => {
+          updatedGoogleId = data.googleId ?? null;
+          return {
+            id: 'user_existing',
+            email: 'sokha@example.com',
+            googleId: data.googleId ?? null,
+            role: 'USER',
+            emailVerifiedAt: new Date(),
+            deletedAt: null,
+            profile: { fullName: 'Sokha' },
+          };
+        },
+      },
+      session: {
+        create: async () => ({ id: 'sess_g1' }),
+      },
+      resume: {
+        updateMany: async ({ where }: { where: Record<string, unknown> }) => {
+          attachedWhere = where;
+          return { count: 1 };
+        },
+      },
+      auditLog: {
+        create: async ({ data }: { data: { action: string } }) => {
+          auditActions.push(data.action);
+          return { id: 'audit_g1' };
+        },
+      },
+    };
+
+    const prisma = {
+      user: {
+        findUnique: async () => null as unknown,
+      },
+      $transaction: async <T>(fn: (client: typeof tx) => Promise<T>) => fn(tx),
+    };
+
+    const service = new AuthService(
+      prisma as never,
+      { sendEmailVerification: async () => undefined, sendPasswordReset: async () => undefined } as never,
+    );
+
+    await assert.rejects(
+      () =>
+        service.loginWithGoogle(
+          { googleId: 'sub_1', email: 'unverified@example.com', emailVerified: false },
+          {},
+        ),
+      (err: unknown) => err instanceof CodedHttpException && err.getStatus() === 401,
+    );
+
+    const newUserResult = await service.loginWithGoogle(
+      {
+        googleId: 'sub_123',
+        email: 'Soriya@Example.com',
+        fullName: 'Soriya Mut',
+        emailVerified: true,
+        guestToken: 'guest_tok_123',
+      },
+      {},
+    );
+    assert.equal(newUserResult.response.user.email, 'soriya@example.com');
+    assert.equal(newUserResult.response.attachedGuestResumes, 1);
+    assert.ok(attachedWhere !== null);
+    assert.equal(auditActions.at(-1), 'AUTH_GOOGLE_LOGIN');
+
+    let findCall = 0;
+    prisma.user.findUnique = async () => {
+      findCall += 1;
+      if (findCall === 1) return null;
+      return {
+        id: 'user_existing',
+        email: 'sokha@example.com',
+        googleId: null,
+        role: 'USER',
+        emailVerifiedAt: null,
+        deletedAt: null,
+        profile: { fullName: 'Sokha' },
+      };
+    };
+
+    const linkedResult = await service.loginWithGoogle(
+      { googleId: 'sub_456', email: 'sokha@example.com', emailVerified: true },
+      {},
+    );
+    assert.equal(updatedGoogleId, 'sub_456');
+    assert.equal(linkedResult.response.user.id, 'user_existing');
+  });
 });

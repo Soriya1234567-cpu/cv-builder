@@ -63,6 +63,8 @@ export const kmMessages: WebMessages = {
     registerSuccessNotice: 'គណនីត្រូវបានបង្កើត។ សូមពិនិត្យអ៊ីមែលដើម្បីផ្ទៀងផ្ទាត់។',
     backToLogin: 'ត្រឡប់ទៅចូលគណនី',
     genericError: 'មានបញ្ហាកើតឡើង។ សូមព្យាយាមម្តងទៀត។',
+    googleNotConfiguredError: 'ការចូលដោយ Google មិនទាន់បានកំណត់រចនាសម្ព័ន្ធនៅលើម៉ាស៊ីនមេទេ។ សូមប្រើអ៊ីមែល និងពាក្យសម្ងាត់។',
+    googleAuthFailedError: 'មិនអាចចូលគណនីតាម Google បានទេ។ សូមព្យាយាមម្តងទៀត។',
     agreementPrefix: 'តាមរយៈការបង្កើតគណនី អ្នកយល់ព្រមនឹង',
     andWord: 'និង',
   },

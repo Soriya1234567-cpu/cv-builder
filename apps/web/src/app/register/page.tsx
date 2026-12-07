@@ -134,7 +134,15 @@ export default function RegisterPage(): React.JSX.Element {
           </p>
 
           <Button type="button" variant="outline" className="w-full" asChild>
-            <a href={`${API_BASE_URL}/auth/google`}>{auth.googleButton}</a>
+            <a
+              href={
+                guestToken
+                  ? `${API_BASE_URL}/auth/google?guestToken=${encodeURIComponent(guestToken)}`
+                  : `${API_BASE_URL}/auth/google`
+              }
+            >
+              {auth.googleButton}
+            </a>
           </Button>
 
           <p className="pt-2 text-center text-sm text-slate-600">

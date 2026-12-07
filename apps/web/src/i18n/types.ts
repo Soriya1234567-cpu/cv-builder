@@ -62,6 +62,8 @@ export interface WebMessages {
     registerSuccessNotice: string;
     backToLogin: string;
     genericError: string;
+    googleNotConfiguredError: string;
+    googleAuthFailedError: string;
     agreementPrefix: string;
     andWord: string;
   };

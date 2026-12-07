@@ -20,6 +20,14 @@ export interface RequestMeta {
   userAgent?: string;
 }
 
+export interface GoogleLoginInput {
+  googleId: string;
+  email: string;
+  fullName?: string | null;
+  emailVerified?: boolean;
+  guestToken?: string | null;
+}
+
 const EMAIL_VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
 
@@ -213,6 +221,126 @@ export class AuthService {
       response: {
         user: this.toAuthUser(user, user.profile),
         attachedGuestResumes,
+      },
+    };
+  }
+
+  /**
+   * Signs in or registers a user authenticated via Google OpenID Connect and attaches
+   * any pending guest resume draft.
+   */
+  async loginWithGoogle(
+    input: GoogleLoginInput,
+    meta: RequestMeta,
+  ): Promise<{ response: LoginResponse; sessionToken: string; expiresAt: Date }> {
+    if (input.emailVerified === false) {
+      throw new CodedHttpException(
+        HttpStatus.UNAUTHORIZED,
+        'GOOGLE_EMAIL_UNVERIFIED',
+        'Google account email must be verified',
+      );
+    }
+
+    const email = input.email.trim().toLowerCase();
+    const fullName = input.fullName?.trim() || email.split('@')[0] || 'User';
+
+    const byGoogleId = await this.prisma.user.findUnique({
+      where: { googleId: input.googleId },
+      include: { profile: true },
+    });
+    if (byGoogleId && byGoogleId.deletedAt !== null) {
+      throw new CodedHttpException(
+        HttpStatus.UNAUTHORIZED,
+        'ACCOUNT_DELETED',
+        'Account is no longer active',
+      );
+    }
+
+    const byEmail = byGoogleId
+      ? null
+      : await this.prisma.user.findUnique({
+          where: { email },
+          include: { profile: true },
+        });
+    if (byEmail && byEmail.deletedAt !== null) {
+      throw new CodedHttpException(
+        HttpStatus.UNAUTHORIZED,
+        'ACCOUNT_DELETED',
+        'Account is no longer active',
+      );
+    }
+    if (byEmail && byEmail.googleId && byEmail.googleId !== input.googleId) {
+      throw new CodedHttpException(
+        HttpStatus.CONFLICT,
+        'GOOGLE_ACCOUNT_MISMATCH',
+        'This email is already linked to another Google account',
+      );
+    }
+
+    const env = getApiEnv();
+    const sessionToken = generateOpaqueToken();
+    const expiresAt = new Date(Date.now() + env.sessionTtlDays * 24 * 60 * 60 * 1000);
+    const now = new Date();
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      let user = byGoogleId ?? byEmail;
+      if (!user) {
+        user = await tx.user.create({
+          data: {
+            email,
+            googleId: input.googleId,
+            emailVerifiedAt: now,
+            profile: {
+              create: {
+                fullName,
+                email,
+                preferredLocale: 'en',
+              },
+            },
+          },
+          include: { profile: true },
+        });
+      } else if (!user.googleId || !user.emailVerifiedAt) {
+        user = await tx.user.update({
+          where: { id: user.id },
+          data: {
+            googleId: user.googleId ?? input.googleId,
+            emailVerifiedAt: user.emailVerifiedAt ?? now,
+          },
+          include: { profile: true },
+        });
+      }
+
+      await tx.session.create({
+        data: {
+          userId: user.id,
+          tokenHash: hashToken(sessionToken),
+          expiresAt,
+          ipAddress: meta.ipAddress ?? null,
+          userAgent: meta.userAgent ?? null,
+        },
+      });
+
+      const attachedGuestResumes = await this.attachGuestResumes(tx, user.id, input.guestToken);
+
+      await this.writeAuditLog(tx, {
+        actorUserId: user.id,
+        action: 'AUTH_GOOGLE_LOGIN',
+        entityType: 'User',
+        entityId: user.id,
+        metadata: { attachedGuestResumes },
+        meta,
+      });
+
+      return { user, attachedGuestResumes };
+    });
+
+    return {
+      sessionToken,
+      expiresAt,
+      response: {
+        user: this.toAuthUser(result.user, result.user.profile),
+        attachedGuestResumes: result.attachedGuestResumes,
       },
     };
   }

@@ -2,14 +2,15 @@ import 'reflect-metadata';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { NestFactory } from '@nestjs/core';
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
 import { getApiEnv } from './common/env.js';
 
 /** Creates and configures the NestJS application (shared between server startup and tests). */
-export async function createApiApp(): Promise<INestApplication> {
-  const app = await NestFactory.create(AppModule, { rawBody: true });
+export async function createApiApp(): Promise<NestExpressApplication> {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
   const env = getApiEnv();
+  app.set('trust proxy', 1);
 
   app.use(
     helmet({

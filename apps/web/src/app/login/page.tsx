@@ -17,8 +17,24 @@ export default function LoginPage(): React.JSX.Element {
 
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
+  const [guestToken, setGuestToken] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
+
+  React.useEffect(() => {
+    setGuestToken(getGuestToken());
+    const params = new URLSearchParams(window.location.search);
+    const oauthError = params.get('error');
+    if (oauthError === 'GOOGLE_AUTH_NOT_CONFIGURED') {
+      setError(auth.googleNotConfiguredError);
+    } else if (oauthError) {
+      setError(auth.googleAuthFailedError);
+    }
+  }, [auth.googleAuthFailedError, auth.googleNotConfiguredError]);
+
+  const googleAuthHref = guestToken
+    ? `${API_BASE_URL}/auth/google?guestToken=${encodeURIComponent(guestToken)}`
+    : `${API_BASE_URL}/auth/google`;
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -77,7 +93,7 @@ export default function LoginPage(): React.JSX.Element {
         </Button>
 
         <Button type="button" variant="outline" className="w-full" asChild>
-          <a href={`${API_BASE_URL}/auth/google`}>{auth.googleButton}</a>
+          <a href={googleAuthHref}>{auth.googleButton}</a>
         </Button>
 
         <p className="pt-2 text-center text-sm text-slate-600">
