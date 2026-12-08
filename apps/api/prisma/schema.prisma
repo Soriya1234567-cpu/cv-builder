@@ -157,22 +157,25 @@ model Profile {
 }
 
 model Resume {
-  id                String       @id @default(cuid())
-  userId            String?
-  guestTokenHash    String?
-  templateId        String?
-  templateVersionId String?
-  title             String       @default("Untitled Resume")
-  locale            String       @default("en")
-  status            ResumeStatus @default(DRAFT)
-  themeConfig       Json?
-  lastAutosavedAt   DateTime?
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
+  id                       String       @id @default(cuid())
+  userId                   String?
+  guestTokenHash           String?
+  templateId               String?
+  templateVersionId        String?
+  unlockedBySubscriptionId String?
+  title                    String       @default("Untitled Resume")
+  locale                   String       @default("en")
+  status                   ResumeStatus @default(DRAFT)
+  themeConfig              Json?
+  lastAutosavedAt          DateTime?
+  unlockedAt               DateTime?
+  createdAt                DateTime     @default(now())
+  updatedAt                DateTime     @updatedAt
 
-  user            User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  template        Template?        @relation(fields: [templateId], references: [id], onDelete: SetNull)
-  templateVersion TemplateVersion? @relation(fields: [templateVersionId], references: [id], onDelete: SetNull)
+  user                   User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  template               Template?        @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  templateVersion        TemplateVersion? @relation(fields: [templateVersionId], references: [id], onDelete: SetNull)
+  unlockedBySubscription Subscription?    @relation(fields: [unlockedBySubscriptionId], references: [id], onDelete: SetNull)
 
   versions       ResumeVersion[]
   sections       ResumeSection[]
@@ -188,6 +191,7 @@ model Resume {
   @@index([userId, status])
   @@index([guestTokenHash])
   @@index([templateId])
+  @@index([unlockedBySubscriptionId])
 }
 
 model ResumeVersion {
@@ -441,14 +445,17 @@ model Subscription {
   status             SubscriptionStatus @default(ACTIVE)
   provider           PaymentProvider    @default(KHQR)
   externalRef        String?
+  cvLimit            Int                @default(10)
+  cvUsed             Int                @default(0)
   currentPeriodStart DateTime
   currentPeriodEnd   DateTime
   canceledAt         DateTime?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
-  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  payments Payment[]
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments        Payment[]
+  unlockedResumes Resume[]
 
   @@index([userId, status])
 }
