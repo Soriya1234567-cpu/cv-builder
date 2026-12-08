@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Download, LayoutTemplate, Lock, Printer } from 'lucide-react';
+import { CheckCircle2, Download, LayoutTemplate, Lock, Printer, QrCode } from 'lucide-react';
 import {
   createEmptyResumeDocument,
   DEFAULT_RESUME_THEME_CONFIG,
@@ -69,7 +69,8 @@ function BuilderWorkspace(): React.JSX.Element {
   const [isAuthenticated, setIsAuthenticated] = React.useState(false);
   const [title, setTitle] = React.useState('');
   const [templateId, setTemplateId] = React.useState<string | null>(null);
-  const [templateSlug, setTemplateSlug] = React.useState<string>('classic-clean');
+  const [templateSlug, setTemplateSlug] = React.useState<string>('corporate-navy');
+  const [resumeUnlocked, setResumeUnlocked] = React.useState(false);
   const [catalog, setCatalog] = React.useState<TemplateCatalogItem[]>(LOCAL_TEMPLATE_CATALOG);
   const [document, setDocument] = React.useState<ResumeDocument>(() => createEmptyResumeDocument('en'));
   const [theme, setTheme] = React.useState<ResumeThemeConfig>(DEFAULT_RESUME_THEME_CONFIG);
@@ -100,6 +101,7 @@ function BuilderWorkspace(): React.JSX.Element {
     hydratedRef.current = false;
 
     async function hydrate(): Promise<void> {
+      setResumeUnlocked(false);
       let availableTemplates = LOCAL_TEMPLATE_CATALOG;
       try {
         const tplRes = await templatesApi.list();
@@ -134,7 +136,7 @@ function BuilderWorkspace(): React.JSX.Element {
       const localSnap = await readRecoverySnapshot(recoveryKey);
       let serverUpdatedAt = '';
       let loadedFromServer = false;
-      let resolvedSlug = queryTemplateSlug ?? 'classic-clean';
+      let resolvedSlug = queryTemplateSlug ?? 'corporate-navy';
       let resolvedTemplateId: string | null = null;
       let targetResumeId = queryResumeId;
 
@@ -165,6 +167,7 @@ function BuilderWorkspace(): React.JSX.Element {
           setActiveSectionId(res.resume.document.sections[0]?.id ?? 'sec_basics');
           serverUpdatedAt = res.resume.updatedAt;
           loadedFromServer = true;
+          setResumeUnlocked(Boolean(res.resume.unlockedAt || res.resume.unlockedBySubscriptionId));
           setSaveState('synced');
 
           if (res.resume.templateId) {
@@ -391,19 +394,31 @@ function BuilderWorkspace(): React.JSX.Element {
     }
   }
 
-  async function handleStartUnlockCheckout(): Promise<void> {
-    const targetResumeId = await ensureCloudResume().catch(() => null);
-    if (!targetResumeId) {
+  async function handleStartUnlockCheckout(mode: 'single' | 'bundle' = 'single'): Promise<void> {
+    if (!isAuthenticated && !resumeId) {
       setExportError(messages.billing.signInRequired);
       return;
     }
     setExportError(null);
     try {
+      if (mode === 'bundle') {
+        const created = await paymentsApi.createCheckout({
+          purpose: 'SUBSCRIPTION',
+          provider: 'KHQR',
+          planCode: 'pro-monthly',
+        });
+        setKhqrCheckout(created);
+        return;
+      }
+
+      const targetResumeId = await ensureCloudResume().catch(() => null);
+      if (!targetResumeId) {
+        setExportError(messages.billing.signInRequired);
+        return;
+      }
       const created = await paymentsApi.createCheckout({
-        purpose: 'TEMPLATE_PURCHASE',
+        purpose: 'EXPORT_PURCHASE',
         provider: 'KHQR',
-        ...(templateId ? { templateId } : {}),
-        templateSlug,
         resumeId: targetResumeId,
       });
       setKhqrCheckout(created);
@@ -465,6 +480,7 @@ function BuilderWorkspace(): React.JSX.Element {
       templateKey: templateSlug,
       themeConfig: theme,
       includeFontLinks: true,
+      watermarked: !isResumeCleanUnlocked,
     });
 
     const popup = window.open('', '_blank', 'width=900,height=1100');
@@ -557,12 +573,11 @@ function BuilderWorkspace(): React.JSX.Element {
       ? activeTemplateItem.nameKm
       : activeTemplateItem.nameEn
     : templateSlug;
-  const isActiveTemplateLocked = Boolean(
-    activeTemplateItem?.isPremium &&
-      !entitlements?.hasActiveSubscription &&
-      !entitlements?.unlockedTemplateSlugs.includes(activeTemplateItem.slug) &&
-      !entitlements?.unlockedTemplateIds.includes(activeTemplateItem.id),
-  );
+  const quotaRemaining = entitlements?.cvQuota?.remaining ?? 0;
+  const isResumeCleanUnlocked =
+    resumeUnlocked ||
+    Boolean(resumeId && entitlements?.unlockedResumeIds?.includes(resumeId)) ||
+    Boolean(entitlements?.hasActiveSubscription && quotaRemaining > 0);
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
@@ -604,6 +619,26 @@ function BuilderWorkspace(): React.JSX.Element {
             <Badge variant={resumeId || isAuthenticated ? 'default' : 'secondary'}>
               {resumeId || isAuthenticated ? builder.cloudBadge : builder.badge}
             </Badge>
+            <Badge
+              variant={isResumeCleanUnlocked ? 'default' : 'warning'}
+              className={
+                isResumeCleanUnlocked
+                  ? 'bg-emerald-100 text-emerald-900'
+                  : 'bg-amber-100 text-amber-900'
+              }
+            >
+              {isResumeCleanUnlocked ? (
+                <span className="inline-flex items-center gap-1">
+                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                  {builder.unlockedBadge}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1">
+                  <Lock className="h-3 w-3" aria-hidden="true" />
+                  {builder.watermarkedBadge}
+                </span>
+              )}
+            </Badge>
             <Badge variant="outline">
               {builder.templateLabel}: {activeTemplateName}
             </Badge>
@@ -633,19 +668,38 @@ function BuilderWorkspace(): React.JSX.Element {
           </Button>
 
           {resumeId || isAuthenticated ? (
-            isActiveTemplateLocked ? (
-              <Button type="button" size="sm" onClick={() => void handleStartUnlockCheckout()}>
-                <Lock className="h-4 w-4" aria-hidden="true" />
-                <span>{builder.unlockWithKhqr}</span>
-              </Button>
-            ) : (
-              <Button type="button" size="sm" disabled={exporting} onClick={() => void handleExportPdf()}>
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant={isResumeCleanUnlocked ? 'default' : 'outline'}
+                disabled={exporting}
+                onClick={() => void handleExportPdf()}
+                className={isResumeCleanUnlocked ? 'rounded-xl bg-emerald-600 text-white hover:bg-emerald-700' : 'rounded-xl'}
+              >
                 <Download className="h-4 w-4" aria-hidden="true" />
-                <span>{exporting ? builder.exportingPdf : builder.exportPdfButton}</span>
+                <span>
+                  {exporting
+                    ? builder.exportingPdf
+                    : isResumeCleanUnlocked
+                      ? builder.exportPdfButton
+                      : builder.exportWatermarkedButton}
+                </span>
               </Button>
-            )
+              {!isResumeCleanUnlocked && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => void handleStartUnlockCheckout('single')}
+                  className="rounded-xl bg-rose-600 text-white hover:bg-rose-700"
+                >
+                  <QrCode className="h-4 w-4" aria-hidden="true" />
+                  <span>{builder.unlockWithKhqr}</span>
+                </Button>
+              )}
+            </>
           ) : (
-            <Button type="button" size="sm" variant="outline" onClick={handleBrowserPrint}>
+            <Button type="button" size="sm" variant="outline" onClick={handleBrowserPrint} className="rounded-xl">
               <Printer className="h-4 w-4" aria-hidden="true" />
               <span>{builder.printFallback}</span>
             </Button>
@@ -875,12 +929,50 @@ function BuilderWorkspace(): React.JSX.Element {
         <div
           className={`lg:col-span-6 ${mobileTab === 'preview' ? 'block' : 'hidden lg:block'}`}
         >
-          <div className="sticky top-20 space-y-2">
-            <h2 className="text-sm font-semibold text-slate-700">{builder.previewHeading}</h2>
+          <div className="sticky top-20 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-700">{builder.previewHeading}</h2>
+              {entitlements?.cvQuota && (
+                <span className="text-xs font-medium text-emerald-700">
+                  {entitlements.cvQuota.remaining} / {entitlements.cvQuota.limit} {messages.billing.quotaRemaining}
+                </span>
+              )}
+            </div>
+            {!isResumeCleanUnlocked && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs text-amber-950 shadow-xs">
+                <p className="min-w-0 flex-1 leading-relaxed">{builder.watermarkNotice}</p>
+                {isAuthenticated || resumeId ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => void handleStartUnlockCheckout('single')}
+                      className="h-8 rounded-lg bg-rose-600 px-3 text-xs text-white hover:bg-rose-700"
+                    >
+                      {builder.unlockSingleCv}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void handleStartUnlockCheckout('bundle')}
+                      className="h-8 rounded-lg border-emerald-600 bg-white px-3 text-xs text-emerald-800 hover:bg-emerald-50"
+                    >
+                      {builder.unlockBundleCta}
+                    </Button>
+                  </div>
+                ) : (
+                  <Button size="sm" asChild className="h-8 rounded-lg bg-emerald-600 px-3 text-xs text-white">
+                    <Link href="/login">{messages.nav.login}</Link>
+                  </Button>
+                )}
+              </div>
+            )}
             <ResumePreview
               document={document}
               theme={theme}
               templateKey={templateSlug}
+              watermarked={!isResumeCleanUnlocked}
               iframeRef={previewIframeRef}
             />
           </div>
@@ -896,6 +988,16 @@ function BuilderWorkspace(): React.JSX.Element {
             .getEntitlements()
             .then((ent) => setEntitlements(ent))
             .catch(() => undefined);
+          if (resumeId) {
+            void resumesApi
+              .getById(resumeId)
+              .then((res) =>
+                setResumeUnlocked(
+                  Boolean(res.resume.unlockedAt || res.resume.unlockedBySubscriptionId),
+                ),
+              )
+              .catch(() => undefined);
+          }
         }}
       />
     </div>

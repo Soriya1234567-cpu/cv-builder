@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     template: '%s | CV Builder KH',
   },
   description:
-    'Create professional Khmer and English CVs in minutes with live preview, 30+ templates, KHQR payments, and A4 selectable-text PDF export.',
+    'Create professional Khmer and English CVs in minutes with 6 curated A4 designs, Bakong KHQR verification, and selectable-text PDF export.',
   openGraph: {
     title: 'CV Builder KH — Khmer & English Resume Builder',
     description:

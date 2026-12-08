@@ -106,7 +106,7 @@ function MiniatureSidebarBody({
   );
 }
 
-function TemplateMiniature({ slug, hasPhoto }: { slug: string; hasPhoto: boolean }): React.JSX.Element {
+export function TemplateMiniature({ slug, hasPhoto }: { slug: string; hasPhoto: boolean }): React.JSX.Element {
   const preset = getTemplatePreset(slug);
   const variant = preset.layoutVariant;
   const isRight = preset.sidebarPosition === 'right';
@@ -298,7 +298,7 @@ function TemplateMiniature({ slug, hasPhoto }: { slug: string; hasPhoto: boolean
   );
 }
 
-/** Filterable 32+ template marketplace and in-builder template switcher. */
+/** Filterable 6-template curated marketplace and in-builder template switcher. */
 export function TemplateGallery({
   selectedSlug,
   compact = false,
@@ -344,153 +344,102 @@ export function TemplateGallery({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5">
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-            aria-hidden="true"
-          />
-          <Input
-            value={query.search ?? ''}
-            placeholder={t.searchPlaceholder}
-            aria-label={t.searchPlaceholder}
-            onChange={(e) => updateQuery({ search: e.target.value || undefined })}
-            className="pl-9"
-          />
-        </div>
-
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <select
-            aria-label={t.allCategories}
-            value={query.category ?? ''}
-            onChange={(e) => updateQuery({ category: e.target.value || undefined })}
-            className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
-          >
-            <option value="">{t.allCategories}</option>
-            {categories.map((cat) => (
-              <option key={cat.slug} value={cat.slug}>
-                {locale === 'km' && cat.nameKm ? cat.nameKm : cat.nameEn}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label={t.allLevels}
-            value={query.jobLevel ?? 'all'}
-            onChange={(e) =>
-              updateQuery({
-                jobLevel: e.target.value === 'all' ? undefined : (e.target.value as TemplateJobLevel),
-              })
-            }
-            className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
-          >
-            {JOB_LEVELS.map((lvl) => (
-              <option key={lvl} value={lvl}>
-                {lvl === 'all' ? t.allLevels : lvl.charAt(0).toUpperCase() + lvl.slice(1)}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label={t.allColumns}
-            value={query.columns ? String(query.columns) : ''}
-            onChange={(e) =>
-              updateQuery({ columns: e.target.value ? (Number(e.target.value) as 1 | 2) : undefined })
-            }
-            className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
-          >
-            <option value="">{t.allColumns}</option>
-            <option value="1">{t.oneColumn}</option>
-            <option value="2">{t.twoColumns}</option>
-          </select>
-
-          <select
-            aria-label={t.allPages}
-            value={query.pageTarget ? String(query.pageTarget) : ''}
-            onChange={(e) =>
-              updateQuery({ pageTarget: e.target.value ? (Number(e.target.value) as 1 | 2) : undefined })
-            }
-            className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
-          >
-            <option value="">{t.allPages}</option>
-            <option value="1">{t.onePage}</option>
-            <option value="2">{t.twoPages}</option>
-          </select>
-
-          <select
-            aria-label={t.photoFilterAll}
-            value={query.hasPhoto === undefined ? '' : query.hasPhoto ? 'yes' : 'no'}
-            onChange={(e) =>
-              updateQuery({
-                hasPhoto: e.target.value === '' ? undefined : e.target.value === 'yes',
-              })
-            }
-            className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
-          >
-            <option value="">{t.photoFilterAll}</option>
-            <option value="yes">{t.photoSupported}</option>
-            <option value="no">{t.noPhoto}</option>
-          </select>
-
-          <select
-            aria-label={t.allLanguages}
-            value={query.languages?.[0] ?? ''}
-            onChange={(e) =>
-              updateQuery({
-                languages: e.target.value ? [e.target.value as SupportedLocale] : undefined,
-              })
-            }
-            className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
-          >
-            <option value="">{t.allLanguages}</option>
-            <option value="en">{t.englishOnly}</option>
-            <option value="km">{t.khmerSupported}</option>
-          </select>
-
-          <select
-            aria-label={t.allTiers}
-            value={query.isPremium === undefined ? '' : query.isPremium ? 'pro' : 'free'}
-            onChange={(e) =>
-              updateQuery({
-                isPremium: e.target.value === '' ? undefined : e.target.value === 'pro',
-              })
-            }
-            className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900"
-          >
-            <option value="">{t.allTiers}</option>
-            <option value="free">{t.freeTier}</option>
-            <option value="pro">{t.premiumTier}</option>
-          </select>
-
-          <label className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-700">
-            <input
-              type="checkbox"
-              checked={Boolean(query.atsCompatible)}
-              onChange={(e) => updateQuery({ atsCompatible: e.target.checked ? true : undefined })}
+    <div className="space-y-5">
+      <div className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm">
+        <div className="grid gap-3 md:grid-cols-12">
+          <div className="relative md:col-span-5">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              aria-hidden="true"
             />
-            <span>{t.atsOnly}</span>
-          </label>
+            <Input
+              value={query.search ?? ''}
+              placeholder={t.searchPlaceholder}
+              aria-label={t.searchPlaceholder}
+              onChange={(e) => updateQuery({ search: e.target.value || undefined })}
+              className="pl-9"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:col-span-7">
+            <select
+              aria-label={t.allCategories}
+              value={query.category ?? ''}
+              onChange={(e) => updateQuery({ category: e.target.value || undefined })}
+              className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none"
+            >
+              <option value="">{t.allCategories}</option>
+              {categories.map((cat) => (
+                <option key={cat.slug} value={cat.slug}>
+                  {locale === 'km' && cat.nameKm ? cat.nameKm : cat.nameEn}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label={t.allLevels}
+              value={query.jobLevel ?? 'all'}
+              onChange={(e) =>
+                updateQuery({
+                  jobLevel: e.target.value === 'all' ? undefined : (e.target.value as TemplateJobLevel),
+                })
+              }
+              className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none"
+            >
+              {JOB_LEVELS.map((lvl) => (
+                <option key={lvl} value={lvl}>
+                  {lvl === 'all' ? t.allLevels : lvl.charAt(0).toUpperCase() + lvl.slice(1)}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label={t.allLanguages}
+              value={query.languages?.[0] ?? ''}
+              onChange={(e) =>
+                updateQuery({
+                  languages: e.target.value ? [e.target.value as SupportedLocale] : undefined,
+                })
+              }
+              className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none"
+            >
+              <option value="">{t.allLanguages}</option>
+              <option value="en">{t.englishOnly}</option>
+              <option value="km">{t.khmerSupported}</option>
+            </select>
+
+            <label className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 hover:bg-white">
+              <input
+                type="checkbox"
+                className="accent-emerald-600"
+                checked={Boolean(query.atsCompatible)}
+                onChange={(e) => updateQuery({ atsCompatible: e.target.checked ? true : undefined })}
+              />
+              <span className="truncate">{t.atsOnly}</span>
+            </label>
+          </div>
         </div>
 
         <div className="flex items-center justify-between text-xs text-slate-500">
-          <span>
+          <span className="font-medium">
             {catalog.length} {t.resultsCount}
           </span>
-          <Button type="button" variant="ghost" size="sm" onClick={() => setQuery({})}>
-            {t.clearFilters}
-          </Button>
+          {Object.keys(query).length > 0 && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => setQuery({})}>
+              {t.clearFilters}
+            </Button>
+          )}
         </div>
       </div>
 
       {catalog.length === 0 ? (
-        <Card>
+        <Card className="rounded-2xl border-slate-200">
           <CardContent className="pt-6 text-sm text-slate-600">{t.noMatches}</CardContent>
         </Card>
       ) : (
         <div
-          className={`grid gap-4 ${
-            compact ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+          className={`grid gap-5 ${
+            compact ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3'
           }`}
         >
           {catalog.map((item) => {
@@ -502,37 +451,50 @@ export function TemplateGallery({
             return (
               <Card
                 key={item.slug}
-                className={`flex flex-col justify-between transition-shadow hover:shadow-md ${
-                  isSelected ? 'border-emerald-600 ring-2 ring-emerald-500/20' : ''
+                className={`group flex flex-col justify-between overflow-hidden rounded-2xl border bg-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg ${
+                  isSelected
+                    ? 'border-emerald-600 ring-2 ring-emerald-500/20'
+                    : 'border-slate-200/90 hover:border-emerald-300'
                 }`}
               >
-                <CardHeader className="space-y-2.5 p-4 pb-2">
-                  <TemplateMiniature slug={item.engineKey || item.slug} hasPhoto={item.hasPhoto} />
-                  <div className="flex items-start justify-between gap-2">
-                    <CardTitle className="text-sm font-semibold text-slate-900">{title}</CardTitle>
-                    <Badge variant={item.isPremium && !isUnlocked ? 'warning' : 'default'}>
-                      {!item.isPremium
-                        ? t.freeBadge
-                        : isUnlocked
-                          ? t.unlockedBadge
-                          : t.premiumBadge}
-                    </Badge>
+                <div>
+                  <div className="border-b border-slate-100 bg-slate-100/70 p-3.5 transition-colors group-hover:bg-emerald-50/40">
+                    <TemplateMiniature slug={item.engineKey || item.slug} hasPhoto={item.hasPhoto} />
                   </div>
-                  {desc && <p className="line-clamp-2 text-xs text-slate-600">{desc}</p>}
-                </CardHeader>
-                <CardContent className="space-y-3 p-4 pt-1">
-                  <div className="flex flex-wrap gap-1">
-                    {item.atsCompatible && <Badge variant="secondary">{t.atsBadge}</Badge>}
-                    <Badge variant="outline">
+                  <CardHeader className="space-y-1.5 p-4 pb-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <CardTitle className="text-base font-semibold text-slate-900">{title}</CardTitle>
+                      {item.isPremium && (
+                        <Badge variant={isUnlocked ? 'default' : 'warning'}>
+                          {isUnlocked ? t.unlockedBadge : t.premiumBadge}
+                        </Badge>
+                      )}
+                    </div>
+                    {desc && <p className="line-clamp-2 text-xs leading-relaxed text-slate-600">{desc}</p>}
+                  </CardHeader>
+                </div>
+
+                <CardContent className="space-y-3 p-4 pt-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {item.atsCompatible && (
+                      <Badge variant="secondary" className="text-[11px]">
+                        {t.atsBadge}
+                      </Badge>
+                    )}
+                    <Badge variant="outline" className="text-[11px]">
                       {item.columns === 2 ? t.twoColumns : t.oneColumn}
                     </Badge>
-                    <Badge variant="outline">{item.languages.join(' / ').toUpperCase()}</Badge>
+                    <Badge variant="outline" className="text-[11px]">
+                      {item.languages.join(' / ').toUpperCase()}
+                    </Badge>
                   </div>
                   <Button
                     type="button"
                     size="sm"
                     variant={isSelected ? 'secondary' : 'default'}
-                    className="w-full"
+                    className={`w-full rounded-xl font-medium ${
+                      isSelected ? '' : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                    }`}
                     onClick={() => onSelect(item)}
                   >
                     {isSelected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}

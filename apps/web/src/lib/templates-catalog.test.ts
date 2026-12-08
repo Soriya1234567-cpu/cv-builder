@@ -8,26 +8,31 @@ import {
 } from './templates-catalog';
 
 describe('web templates catalog & marketplace filters', () => {
-  it('mirrors all 32 template presets with categories', () => {
+  it('mirrors the 6 curated template presets with categories', () => {
     assert.equal(LOCAL_TEMPLATE_CATALOG.length, TEMPLATE_PRESETS.length);
-    assert.ok(LOCAL_TEMPLATE_CATALOG.length >= 32);
-    assert.ok(LOCAL_TEMPLATE_CATEGORIES.length >= 10);
+    assert.equal(LOCAL_TEMPLATE_CATALOG.length, 6);
+    assert.ok(LOCAL_TEMPLATE_CATEGORIES.length >= 4);
+
+    const slugs = new Set(LOCAL_TEMPLATE_CATALOG.map((item) => item.slug));
+    for (const expected of [
+      'corporate-navy',
+      'phnom-penh-modern',
+      'first-career-grid',
+      'chaktomuk-creative',
+      'intern-spotlight',
+      'hospitality-welcome',
+    ]) {
+      assert.ok(slugs.has(expected), `Expected curated template ${expected}`);
+    }
   });
 
-  it('filters by category, columns, atsCompatible, hasPhoto, pageTarget, languages, isPremium, and Khmer search', () => {
+  it('filters by category, columns, atsCompatible, hasPhoto, pageTarget, languages, and Khmer search', () => {
     const twoColAts = filterTemplatesLocally(LOCAL_TEMPLATE_CATALOG, {
       columns: 2,
       atsCompatible: true,
     });
     assert.ok(twoColAts.length > 0);
     assert.ok(twoColAts.every((item) => item.columns === 2 && item.atsCompatible));
-
-    const freeNoPhoto = filterTemplatesLocally(LOCAL_TEMPLATE_CATALOG, {
-      isPremium: false,
-      hasPhoto: false,
-    });
-    assert.ok(freeNoPhoto.length > 0);
-    assert.ok(freeNoPhoto.every((item) => !item.isPremium && !item.hasPhoto));
 
     const khmerSearch = filterTemplatesLocally(LOCAL_TEMPLATE_CATALOG, {
       languages: ['km'],
