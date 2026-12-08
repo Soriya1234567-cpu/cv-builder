@@ -9,6 +9,8 @@ export interface ResumeSummary {
   status: ResumeStatusValue;
   templateId: string | null;
   lastAutosavedAt: string | null;
+  unlockedAt?: string | null;
+  unlockedBySubscriptionId?: string | null;
   createdAt: string;
   updatedAt: string;
 }

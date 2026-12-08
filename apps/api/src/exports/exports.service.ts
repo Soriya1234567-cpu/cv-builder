@@ -30,6 +30,7 @@ export type PdfRenderFn = (input: {
   document: ResumeDocument;
   templateKey?: string | null;
   themeConfig?: ResumeThemeConfig;
+  watermarked?: boolean;
 }) => Promise<{ buffer: Buffer; presetSlug: string }>;
 
 const PDF_QUEUE_NAME = 'pdf-export';
@@ -87,6 +88,7 @@ export class ExportsService implements OnModuleDestroy {
       jobId: download.jobId,
       fileUrl: download.fileUrl,
       fileSizeBytes: download.fileSizeBytes,
+      watermarked: download.watermarked,
       errorMessage: download.errorMessage,
       createdAt: download.createdAt.toISOString(),
       completedAt: download.completedAt?.toISOString() ?? null,
@@ -132,7 +134,7 @@ export class ExportsService implements OnModuleDestroy {
       dto.templateSlug ??
       resume.templateVersion?.engineKey ??
       resume.template?.slug ??
-      'classic-clean';
+      'corporate-navy';
     let entitlementTarget: TemplateAccessTarget | null = resume.template
       ? {
           id: resume.template.id,
@@ -171,10 +173,12 @@ export class ExportsService implements OnModuleDestroy {
       };
     }
 
+    const gate = this.entitlements ?? new EntitlementsService(this.prisma);
     if (entitlementTarget?.isPremium) {
-      const gate = this.entitlements ?? new EntitlementsService(this.prisma);
       await gate.assertCanExportTemplate(userId, entitlementTarget, resume.id);
     }
+
+    const cleanAccess = await gate.resolveOrConsumeExportCleanAccess(userId, resume.id);
 
     const latestVersion = resume.versions[0];
     const download = await this.prisma.download.create({
@@ -185,7 +189,7 @@ export class ExportsService implements OnModuleDestroy {
         templateVersionId,
         format: ExportFormat.PDF,
         status: ExportStatus.PENDING,
-        watermarked: false,
+        watermarked: cleanAccess.watermarked,
         ipAddress: meta.ipAddress ?? null,
       },
     });
@@ -257,6 +261,7 @@ export class ExportsService implements OnModuleDestroy {
         document,
         templateKey,
         themeConfig,
+        watermarked: download.watermarked,
       });
 
       const storageDir = this.getStorageDir();

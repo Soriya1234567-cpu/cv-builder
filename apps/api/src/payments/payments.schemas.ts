@@ -7,7 +7,7 @@ export const createCheckoutSchema = z
     templateId: z.string().trim().min(1).max(64).optional(),
     templateSlug: z.string().trim().min(1).max(64).optional(),
     resumeId: z.string().trim().min(1).max(64).optional(),
-    planCode: z.enum(['pro-monthly', 'pro-yearly']).optional(),
+    planCode: z.enum(['pro-monthly', 'pro-yearly', 'starter-10']).optional(),
     idempotencyKey: z.string().trim().min(8).max(120).optional(),
   })
   .superRefine((data, ctx) => {

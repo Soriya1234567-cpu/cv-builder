@@ -36,6 +36,8 @@ describe('ExportsService', () => {
         userId: 'user_1',
         title: 'Khmer Software CV',
         locale: 'km',
+        unlockedAt: null as Date | null,
+        unlockedBySubscriptionId: null as string | null,
         templateVersionId: 'tv_1',
         themeConfig: DEFAULT_RESUME_THEME_CONFIG,
         template: { slug: 'phnom-penh-modern' },
@@ -53,12 +55,15 @@ describe('ExportsService', () => {
       template: {
         findFirst: async () => ({
           id: 'tpl_2',
-          slug: 'classic-clean',
-          versions: [{ id: 'tv_2', engineKey: 'classic-clean' }],
+          slug: 'corporate-navy',
+          versions: [{ id: 'tv_2', engineKey: 'corporate-navy' }],
         }),
       },
       download: {
-        create: async () => state.download,
+        create: async ({ data }: { data: Record<string, unknown> }) => {
+          Object.assign(state.download, data);
+          return state.download;
+        },
         findUnique: async ({ where }: { where: { id: string } }) =>
           where.id === state.download.id
             ? {
@@ -89,25 +94,36 @@ describe('ExportsService', () => {
     return { service, state };
   }
 
-  it('creates an unwatermarked PDF export job, stores output, and serves the PDF buffer', async () => {
+  it('creates a watermarked PDF export when unpaid, and clean export once unlocked', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'cvb-pdf-test-'));
     try {
       const { service, state } = createHarness(dir);
       let capturedKey: string | null | undefined;
+      let capturedWatermark: boolean | undefined;
       service.setPdfRendererForTests(async (input) => {
         capturedKey = input.templateKey;
+        capturedWatermark = input.watermarked;
         return {
           buffer: Buffer.from('%PDF-1.4\nKhmer A4'),
-          presetSlug: input.templateKey ?? 'classic-clean',
+          presetSlug: input.templateKey ?? 'corporate-navy',
         };
       });
 
       const job = await service.createPdfExport('user_1', 'res_1', {}, { ipAddress: '127.0.0.1' });
       assert.equal(capturedKey, 'phnom-penh-modern');
+      assert.equal(capturedWatermark, true);
       assert.equal(job.status, 'COMPLETED');
+      assert.equal(job.watermarked, true);
       assert.equal(job.fileUrl, '/exports/dl_1/file');
-      assert.equal(state.download.watermarked, false);
+      assert.equal(state.download.watermarked, true);
       assert.equal(state.auditActions.includes('PDF_EXPORT_REQUESTED'), true);
+
+      // Unlock resume and re-export -> clean unwatermarked PDF
+      state.resume.unlockedAt = new Date();
+      const cleanJob = await service.createPdfExport('user_1', 'res_1', {}, { ipAddress: '127.0.0.1' });
+      assert.equal(capturedWatermark, false);
+      assert.equal(cleanJob.watermarked, false);
+      assert.equal(state.download.watermarked, false);
 
       const file = await service.getExportFile('user_1', 'dl_1');
       assert.equal(file.filename, 'khmer-software-cv.pdf');

@@ -69,6 +69,7 @@ export interface PdfExportJobResponse {
   jobId: string | null;
   fileUrl: string | null;
   fileSizeBytes: number | null;
+  watermarked?: boolean;
   errorMessage: string | null;
   createdAt: string;
   completedAt: string | null;

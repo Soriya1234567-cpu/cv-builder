@@ -111,8 +111,8 @@ describe('template-engine Sprint 6-8 BRD Sections 37-38 QA', () => {
     }
   });
 
-  it('has unique slugs and engineKeys across 32+ presets with no placeholder text', () => {
-    assert.ok(TEMPLATE_PRESETS.length >= 32);
+  it('has unique slugs and engineKeys across the 6 presets with no placeholder text', () => {
+    assert.equal(TEMPLATE_PRESETS.length, 6);
     const slugs = new Set(TEMPLATE_PRESETS.map((p) => p.slug));
     const keys = new Set(TEMPLATE_PRESETS.map((p) => p.engineKey));
     assert.equal(slugs.size, TEMPLATE_PRESETS.length);
@@ -186,7 +186,7 @@ describe('template-engine Sprint 6-8 BRD Sections 37-38 QA', () => {
 
     const out = renderResumeHtml({
       document: doc,
-      templateKey: 'classic-clean',
+      templateKey: 'corporate-navy',
       themeConfig: { typography: { lineSpacing: 1.0 } },
     });
 

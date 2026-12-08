@@ -22,27 +22,41 @@ import { CodedHttpException } from '../common/api-exception.js';
 import { generateOpaqueToken } from '../common/crypto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { RequestMeta } from '../auth/auth.service.js';
-import { KhqrGatewayAdapter } from './khqr.gateway.js';
+import {
+  DEFAULT_SUBSCRIPTION_CV_LIMIT,
+  SINGLE_CV_UNLOCK_PRICE_KHR,
+  SUBSCRIPTION_PRICE_USD_CENTS,
+} from './entitlements.service.js';
+import { computeKhqrMd5, KhqrGatewayAdapter } from './khqr.gateway.js';
 import type { CreateCheckoutDto, KhqrWebhookDto } from './payments.schemas.js';
 
 const CHECKOUT_TTL_MS = 15 * 60 * 1000;
-const SINGLE_EXPORT_PRICE_CENTS = 199;
 const DEFAULT_PREMIUM_TEMPLATE_CENTS = 299;
 
 export const BILLING_PLANS: Record<BillingPlanCode, BillingPlanSummary> = {
   'pro-monthly': {
     planCode: 'pro-monthly',
-    name: 'Pro Monthly',
-    amountCents: 999,
+    name: '10-CV Bundle ($3 / 10 CVs)',
+    amountCents: SUBSCRIPTION_PRICE_USD_CENTS,
     currency: 'USD',
     interval: 'month',
+    cvLimit: DEFAULT_SUBSCRIPTION_CV_LIMIT,
+  },
+  'starter-10': {
+    planCode: 'starter-10',
+    name: '10-CV Bundle ($3 / 10 CVs)',
+    amountCents: SUBSCRIPTION_PRICE_USD_CENTS,
+    currency: 'USD',
+    interval: 'month',
+    cvLimit: DEFAULT_SUBSCRIPTION_CV_LIMIT,
   },
   'pro-yearly': {
     planCode: 'pro-yearly',
-    name: 'Pro Yearly',
-    amountCents: 7999,
+    name: '10-CV Bundle ($3 / 10 CVs)',
+    amountCents: SUBSCRIPTION_PRICE_USD_CENTS,
     currency: 'USD',
     interval: 'year',
+    cvLimit: DEFAULT_SUBSCRIPTION_CV_LIMIT,
   },
 };
 
@@ -54,7 +68,7 @@ export class PaymentsService {
   ) {}
 
   getPlans(): BillingPlanSummary[] {
-    return Object.values(BILLING_PLANS);
+    return [BILLING_PLANS['pro-monthly']];
   }
 
   private toCheckoutResponse(payment: Payment): KhqrCheckoutResponse {
@@ -135,6 +149,7 @@ export class PaymentsService {
     }
 
     let amountCents = 0;
+    let currency = 'USD';
     let resolvedTemplateId: string | null = null;
     let resolvedResumeId: string | null = null;
     let description = 'CV Builder Checkout';
@@ -143,8 +158,10 @@ export class PaymentsService {
     if (dto.purpose === PaymentPurpose.SUBSCRIPTION) {
       const plan = BILLING_PLANS[dto.planCode ?? 'pro-monthly'];
       amountCents = plan.amountCents;
+      currency = plan.currency;
       description = plan.name;
       extraMetadata.planCode = plan.planCode;
+      extraMetadata.cvLimit = plan.cvLimit ?? DEFAULT_SUBSCRIPTION_CV_LIMIT;
     } else if (dto.purpose === PaymentPurpose.TEMPLATE_PURCHASE) {
       const template = await this.prisma.template.findFirst({
         where: {
@@ -164,6 +181,7 @@ export class PaymentsService {
       }
       resolvedTemplateId = template.id;
       amountCents = template.priceCents > 0 ? template.priceCents : DEFAULT_PREMIUM_TEMPLATE_CENTS;
+      currency = 'USD';
       description = `Unlock ${template.nameEn}`;
       extraMetadata.templateSlug = template.slug;
     } else {
@@ -173,9 +191,17 @@ export class PaymentsService {
       if (!resume) {
         throw new CodedHttpException(HttpStatus.NOT_FOUND, 'RESUME_NOT_FOUND', 'Resume not found');
       }
+      if (resume.unlockedAt) {
+        throw new CodedHttpException(
+          HttpStatus.CONFLICT,
+          'RESUME_ALREADY_UNLOCKED',
+          'This resume is already unlocked for clean export',
+        );
+      }
       resolvedResumeId = resume.id;
-      amountCents = SINGLE_EXPORT_PRICE_CENTS;
-      description = `Single Export (${resume.title})`;
+      amountCents = SINGLE_CV_UNLOCK_PRICE_KHR;
+      currency = 'KHR';
+      description = `Remove Watermark (${resume.title})`;
     }
 
     const expiresAt = new Date(Date.now() + CHECKOUT_TTL_MS);
@@ -183,7 +209,7 @@ export class PaymentsService {
     const gatewayResult = await this.khqrGateway.createCheckout({
       paymentId: provisionalId,
       amountCents,
-      currency: 'USD',
+      currency,
       purpose: dto.purpose,
       description,
       expiresAt,
@@ -199,7 +225,7 @@ export class PaymentsService {
           providerTxnId: gatewayResult.providerTxnId,
           idempotencyKey: dto.idempotencyKey ?? null,
           amountCents,
-          currency: 'USD',
+          currency,
           status: PaymentStatus.PENDING,
           purpose: dto.purpose,
           khqrPayload: gatewayResult.qrString,
@@ -220,6 +246,7 @@ export class PaymentsService {
           metadata: {
             purpose: payment.purpose,
             amountCents: payment.amountCents,
+            currency: payment.currency,
             providerTxnId: payment.providerTxnId,
           },
           ipAddress: meta.ipAddress ?? null,
@@ -233,7 +260,11 @@ export class PaymentsService {
     return this.toCheckoutResponse(created);
   }
 
-  async getPaymentStatus(userId: string, paymentId: string): Promise<PaymentSummary> {
+  async getPaymentStatus(
+    userId: string,
+    paymentId: string,
+    meta: RequestMeta = {},
+  ): Promise<PaymentSummary> {
     let payment = await this.prisma.payment.findFirst({
       where: { id: paymentId, userId },
     });
@@ -250,6 +281,52 @@ export class PaymentsService {
         where: { id: payment.id },
         data: { status: PaymentStatus.EXPIRED },
       });
+    }
+
+    if (
+      payment.status === PaymentStatus.PENDING &&
+      payment.khqrPayload &&
+      process.env.BAKONG_API_TOKEN?.trim()
+    ) {
+      const metaObj =
+        payment.metadata && typeof payment.metadata === 'object'
+          ? (payment.metadata as Record<string, unknown>)
+          : {};
+      const md5 =
+        typeof metaObj.md5 === 'string' && metaObj.md5
+          ? metaObj.md5
+          : computeKhqrMd5(payment.khqrPayload);
+
+      const check = await this.khqrGateway.checkTransactionByMd5(md5);
+      if (check.found && check.amount !== undefined) {
+        const expectedCurrency = payment.currency.toUpperCase();
+        const expectedMajor =
+          expectedCurrency === 'KHR' ? payment.amountCents : payment.amountCents / 100;
+        const currencyMatches = !check.currency || check.currency === expectedCurrency;
+        const amountMatches = Math.abs(check.amount - expectedMajor) < 0.005;
+
+        if (currencyMatches && amountMatches) {
+          await this.applyPaymentTransition(
+            {
+              paymentId: payment.id,
+              providerTxnId: payment.providerTxnId ?? undefined,
+              status: 'PAID',
+              amountCents: payment.amountCents,
+              eventId: check.hash ?? md5,
+              paidAt: check.acknowledgedDateMs
+                ? new Date(check.acknowledgedDateMs).toISOString()
+                : undefined,
+            },
+            meta,
+          );
+          const refreshed = await this.prisma.payment.findFirst({
+            where: { id: payment.id, userId },
+          });
+          if (refreshed) {
+            payment = refreshed;
+          }
+        }
+      }
     }
 
     return this.toPaymentSummary(payment);
@@ -298,11 +375,15 @@ export class PaymentsService {
     status: 'PAID' | 'FAILED' | 'EXPIRED',
     meta: RequestMeta,
   ): Promise<KhqrWebhookAckResponse> {
-    if (process.env.NODE_ENV === 'production' || Boolean(process.env.KHQR_API_KEY?.trim())) {
+    if (
+      process.env.NODE_ENV === 'production' ||
+      Boolean(process.env.KHQR_API_KEY?.trim()) ||
+      Boolean(process.env.BAKONG_API_TOKEN?.trim())
+    ) {
       throw new CodedHttpException(
         HttpStatus.FORBIDDEN,
         'SANDBOX_CONFIRM_DISABLED',
-        'Sandbox confirmation is disabled when live KHQR keys or production mode are active',
+        'Sandbox confirmation is disabled when live Bakong/KHQR credentials or production mode are active',
       );
     }
 
@@ -401,9 +482,17 @@ export class PaymentsService {
             ? (payment.metadata as Record<string, unknown>)
             : {};
         const planCode =
-          metadata.planCode === 'pro-yearly' ? 'pro-yearly' : 'pro-monthly';
+          metadata.planCode === 'pro-yearly'
+            ? 'pro-yearly'
+            : metadata.planCode === 'starter-10'
+              ? 'starter-10'
+              : 'pro-monthly';
         const periodDays = planCode === 'pro-yearly' ? 365 : 30;
         const periodEnd = new Date(paidAt.getTime() + periodDays * 24 * 60 * 60 * 1000);
+        const cvLimit =
+          typeof metadata.cvLimit === 'number' && metadata.cvLimit > 0
+            ? metadata.cvLimit
+            : DEFAULT_SUBSCRIPTION_CV_LIMIT;
 
         const sub = await tx.subscription.create({
           data: {
@@ -412,11 +501,22 @@ export class PaymentsService {
             status: SubscriptionStatus.ACTIVE,
             provider: payment.provider,
             externalRef: payment.providerTxnId,
+            cvLimit,
+            cvUsed: 0,
             currentPeriodStart: paidAt,
             currentPeriodEnd: periodEnd,
           },
         });
         subscriptionId = sub.id;
+      }
+
+      if (payment.purpose === PaymentPurpose.EXPORT_PURCHASE && payment.resumeId) {
+        if (tx.resume?.updateMany) {
+          await tx.resume.updateMany({
+            where: { id: payment.resumeId, unlockedAt: null },
+            data: { unlockedAt: paidAt },
+          });
+        }
       }
 
       const updated = await tx.payment.update({
@@ -454,6 +554,7 @@ export class PaymentsService {
           metadata: {
             purpose: payment.purpose,
             subscriptionId,
+            resumeId: payment.resumeId ?? null,
             eventId: payload.eventId ?? null,
           },
           ipAddress: meta.ipAddress ?? null,

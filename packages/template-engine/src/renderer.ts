@@ -18,6 +18,8 @@ export interface RenderResumeInput {
   themeConfig?: PartialResumeThemeConfig | ResumeThemeConfig;
   /** Includes Google Fonts link for web/PDF rendering (safe fallback to local Khmer/system fonts offline). */
   includeFontLinks?: boolean;
+  /** Renders diagonal preview watermark across every page when the CV is not unlocked. */
+  watermarked?: boolean;
 }
 
 export interface RenderedResumeOutput {
@@ -494,6 +496,7 @@ function buildCss(preset: TemplatePreset, theme: ResumeThemeConfig, hasPhoto: bo
   width: 100%;
   max-width: 210mm;
   min-height: 297mm;
+  position: relative;
   margin: 0 auto;
   padding: ${isFullBleed || isBannerOverlap ? '0' : `${marginMm}mm`};
   background: #ffffff;
@@ -506,6 +509,32 @@ function buildCss(preset: TemplatePreset, theme: ResumeThemeConfig, hasPhoto: bo
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
+.cvb-watermark-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  align-items: center;
+  user-select: none;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.cvb-watermark-stamp {
+  font-size: 18pt;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(15, 23, 42, 0.15);
+  border: 2px solid rgba(15, 23, 42, 0.15);
+  padding: 6px 18px;
+  border-radius: 6px;
+  transform: rotate(-28deg);
+  white-space: nowrap;
+}
 @media print {
   body { margin: 0; background: #ffffff; }
   .cvb-sheet {
@@ -516,6 +545,10 @@ function buildCss(preset: TemplatePreset, theme: ResumeThemeConfig, hasPhoto: bo
   }
   .cvb-bleed .cvb-columns, .cvb-banner-layout .cvb-columns {
     min-height: 0;
+  }
+  .cvb-watermark-layer {
+    position: fixed;
+    inset: 0;
   }
 }
 .cvb-sheet a {
@@ -1209,19 +1242,30 @@ export function renderResumeHtml(input: RenderResumeInput): RenderedResumeOutput
       .join('\n');
   }
 
+  const watermarked = Boolean(input.watermarked);
   const sheetClasses = [
     'cvb-sheet',
     `cvb-variant-${preset.layoutVariant}`,
     isFullBleed ? 'cvb-bleed' : '',
     isBannerOverlap ? 'cvb-banner-layout' : '',
+    watermarked ? 'cvb-watermarked' : '',
   ]
     .filter(Boolean)
     .join(' ');
 
+  const watermarkHtml = watermarked
+    ? `<div class="cvb-watermark-layer" data-watermark="true" aria-hidden="true">
+    <span class="cvb-watermark-stamp">CV BUILDER KH · PREVIEW</span>
+    <span class="cvb-watermark-stamp">CV BUILDER KH · UNPAID</span>
+    <span class="cvb-watermark-stamp">CV BUILDER KH · PREVIEW</span>
+  </div>`
+    : '';
+
   const css = buildCss(preset, theme, hasPhoto);
-  const html = `<div class="${sheetClasses}" data-template="${escapeHtml(preset.slug)}" data-variant="${escapeHtml(preset.layoutVariant)}" lang="${escapeHtml(document.locale)}">
+  const html = `<div class="${sheetClasses}" data-template="${escapeHtml(preset.slug)}" data-variant="${escapeHtml(preset.layoutVariant)}"${watermarked ? ' data-watermarked="true"' : ''} lang="${escapeHtml(document.locale)}">
   ${headerHtml}
   ${bodyHtml}
+  ${watermarkHtml}
 </div>`;
 
   const fontLinks =

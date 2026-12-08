@@ -21,12 +21,12 @@ describe('Sprint 9-10 Payments, KHQR Security & Export Gating QA', () => {
       downloads: [] as Array<Record<string, unknown>>,
       freeTemplate: {
         id: 'tpl_free',
-        slug: 'classic-clean',
-        nameEn: 'Classic Clean',
+        slug: 'phnom-penh-modern',
+        nameEn: 'Phnom Penh Modern',
         isPremium: false,
         priceCents: 0,
         isPublished: true,
-        versions: [{ id: 'tv_free', engineKey: 'classic-clean' }],
+        versions: [{ id: 'tv_free', engineKey: 'phnom-penh-modern' }],
       },
       proTemplate: {
         id: 'tpl_pro',
@@ -42,6 +42,8 @@ describe('Sprint 9-10 Payments, KHQR Security & Export Gating QA', () => {
         userId: 'user_1',
         title: 'QA Resume',
         locale: 'en',
+        unlockedAt: null as Date | null,
+        unlockedBySubscriptionId: null as string | null,
         templateVersionId: 'tv_pro',
         themeConfig: DEFAULT_RESUME_THEME_CONFIG,
         template: { id: 'tpl_pro', slug: 'corporate-navy', isPremium: true },
@@ -54,11 +56,25 @@ describe('Sprint 9-10 Payments, KHQR Security & Export Gating QA', () => {
       payment: {
         findUnique: async ({ where }: { where: { idempotencyKey?: string } }) =>
           state.payments.find((p) => p.idempotencyKey === where.idempotencyKey) ?? null,
-        findFirst: async ({ where }: { where: { id?: string; providerTxnId?: string; userId?: string } }) =>
+        findFirst: async ({
+          where,
+        }: {
+          where: {
+            id?: string;
+            providerTxnId?: string;
+            userId?: string;
+            resumeId?: string;
+            purpose?: string;
+            status?: string;
+          };
+        }) =>
           state.payments.find((p) => {
             if (where.providerTxnId && p.providerTxnId !== where.providerTxnId) return false;
             if (where.id && p.id !== where.id) return false;
             if (where.userId && p.userId !== where.userId) return false;
+            if (where.resumeId && p.resumeId !== where.resumeId) return false;
+            if (where.purpose && p.purpose !== where.purpose) return false;
+            if (where.status && p.status !== where.status) return false;
             return true;
           }) ?? null,
         findMany: async ({ where }: { where: { userId: string; status?: string } }) =>
@@ -106,7 +122,7 @@ describe('Sprint 9-10 Payments, KHQR Security & Export Gating QA', () => {
       },
       template: {
         findFirst: async ({ where }: { where: { slug?: string; id?: string } }) => {
-          if (where.slug === 'classic-clean' || where.id === 'tpl_free') return state.freeTemplate;
+          if (where.slug === 'phnom-penh-modern' || where.id === 'tpl_free') return state.freeTemplate;
           if (where.slug === 'corporate-navy' || where.id === 'tpl_pro') return state.proTemplate;
           return null;
         },
@@ -114,6 +130,18 @@ describe('Sprint 9-10 Payments, KHQR Security & Export Gating QA', () => {
       resume: {
         findFirst: async ({ where }: { where: { id: string; userId: string } }) =>
           where.id === state.resume.id && where.userId === state.resume.userId ? state.resume : null,
+        findMany: async () => (state.resume.unlockedAt ? [state.resume] : []),
+        updateMany: async ({
+          where,
+          data,
+        }: {
+          where: { id: string };
+          data: Record<string, unknown>;
+        }) => {
+          if (where.id !== state.resume.id) return { count: 0 };
+          Object.assign(state.resume, data);
+          return { count: 1 };
+        },
       },
       download: {
         create: async ({ data }: { data: Record<string, unknown> }) => {
@@ -179,7 +207,7 @@ describe('Sprint 9-10 Payments, KHQR Security & Export Gating QA', () => {
       () =>
         payments.createCheckout(
           'user_1',
-          { purpose: PaymentPurpose.TEMPLATE_PURCHASE, templateSlug: 'classic-clean' },
+          { purpose: PaymentPurpose.TEMPLATE_PURCHASE, templateSlug: 'phnom-penh-modern' },
           {},
         ),
       (err: unknown) =>
@@ -256,15 +284,20 @@ describe('Sprint 9-10 Payments, KHQR Security & Export Gating QA', () => {
     }
   });
 
-  it('gates premium PDF exports with 402 until paid, while allowing free templates immediately', async () => {
+  it('gates unpaid exports with watermarked=true until paid, and blocks premium PDF exports with 402 until paid', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'cvb-gate-qa-'));
+    const prevBakongToken = process.env.BAKONG_API_TOKEN;
+    const prevKhqrKey = process.env.KHQR_API_KEY;
     process.env.PDF_STORAGE_DIR = dir;
+    delete process.env.BAKONG_API_TOKEN;
+    delete process.env.KHQR_API_KEY;
     try {
       const { payments, exportsService } = createHarness();
 
-      // Free template exports without payment
-      const freeJob = await exportsService.createPdfExport('user_1', 'res_qa', { templateSlug: 'classic-clean' }, {});
-      assert.equal(freeJob.status, 'COMPLETED');
+      // Standard template exports with watermarked=true when unpaid
+      const unpaidJob = await exportsService.createPdfExport('user_1', 'res_qa', { templateSlug: 'phnom-penh-modern' }, {});
+      assert.equal(unpaidJob.status, 'COMPLETED');
+      assert.equal(unpaidJob.watermarked, true);
 
       // Premium template is blocked with 402 before payment
       await assert.rejects(
@@ -275,18 +308,23 @@ describe('Sprint 9-10 Payments, KHQR Security & Export Gating QA', () => {
           (err.getResponse() as { code?: string }).code === 'PREMIUM_TEMPLATE_PAYMENT_REQUIRED',
       );
 
-      // Paying via KHQR unlocks premium PDF export
+      // Paying 2,500 KHR via KHQR unlocks clean export for that resume
       const checkout = await payments.createCheckout(
         'user_1',
-        { purpose: PaymentPurpose.TEMPLATE_PURCHASE, templateSlug: 'corporate-navy' },
+        { purpose: PaymentPurpose.EXPORT_PURCHASE, resumeId: 'res_qa' },
         {},
       );
+      assert.equal(checkout.amountCents, 2500);
+      assert.equal(checkout.currency, 'KHR');
       await payments.simulateSandboxConfirm('user_1', checkout.paymentId, 'PAID', {});
 
-      const unlockedJob = await exportsService.createPdfExport('user_1', 'res_qa', {}, {});
+      const unlockedJob = await exportsService.createPdfExport('user_1', 'res_qa', { templateSlug: 'phnom-penh-modern' }, {});
       assert.equal(unlockedJob.status, 'COMPLETED');
+      assert.equal(unlockedJob.watermarked, false);
     } finally {
       delete process.env.PDF_STORAGE_DIR;
+      if (prevBakongToken !== undefined) process.env.BAKONG_API_TOKEN = prevBakongToken;
+      if (prevKhqrKey !== undefined) process.env.KHQR_API_KEY = prevKhqrKey;
       await rm(dir, { recursive: true, force: true });
     }
   });

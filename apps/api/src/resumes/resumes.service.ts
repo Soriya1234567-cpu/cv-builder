@@ -57,6 +57,8 @@ export class ResumesService {
       status: resume.status,
       templateId: resume.templateId,
       lastAutosavedAt: resume.lastAutosavedAt?.toISOString() ?? null,
+      unlockedAt: resume.unlockedAt?.toISOString() ?? null,
+      unlockedBySubscriptionId: resume.unlockedBySubscriptionId ?? null,
       createdAt: resume.createdAt.toISOString(),
       updatedAt: resume.updatedAt.toISOString(),
     };

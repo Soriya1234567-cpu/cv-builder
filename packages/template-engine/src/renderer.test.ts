@@ -5,8 +5,19 @@ import { TEMPLATE_PRESETS } from './presets.js';
 import { renderResumeHtml } from './renderer.js';
 
 describe('template-engine', () => {
-  it('ships 30+ presets and renders every preset in English and Khmer without losing data', () => {
-    assert.ok(TEMPLATE_PRESETS.length >= 32);
+  it('ships the 6 user-uploaded presets and renders every preset in English and Khmer without losing data', () => {
+    assert.equal(TEMPLATE_PRESETS.length, 6);
+    assert.deepEqual(
+      TEMPLATE_PRESETS.map((p) => p.slug),
+      [
+        'corporate-navy',
+        'phnom-penh-modern',
+        'first-career-grid',
+        'chaktomuk-creative',
+        'intern-spotlight',
+        'hospitality-welcome',
+      ],
+    );
 
     const enDoc = createEmptyResumeDocument('en');
     enDoc.basics = {
@@ -54,7 +65,7 @@ describe('template-engine', () => {
     doc.basics.name = '<script>alert("xss")</script>';
     doc.basics.website = 'javascript:alert(1)';
 
-    const rendered = renderResumeHtml({ document: doc, templateKey: 'classic-clean' });
+    const rendered = renderResumeHtml({ document: doc, templateKey: 'corporate-navy' });
     assert.equal(rendered.html.includes('<script>'), false);
     assert.equal(rendered.html.includes('&lt;script&gt;'), true);
     assert.equal(rendered.html.includes('javascript:alert'), false);
@@ -118,5 +129,19 @@ describe('template-engine', () => {
     assert.ok(editorialBlush.html.includes('cvb-photo-framed-square'));
     assert.ok(editorialBlush.html.includes('cvb-name-editorial-serif'));
     assert.ok(editorialBlush.css.includes('#edd8d8'));
+  });
+
+  it('renders a watermark layer only when watermarked is true', () => {
+    const doc = createEmptyResumeDocument('en');
+    doc.basics.name = 'Sokha Dara';
+
+    const clean = renderResumeHtml({ document: doc, templateKey: 'corporate-navy', watermarked: false });
+    assert.equal(clean.html.includes('cvb-watermark-layer'), false);
+    assert.equal(clean.html.includes('data-watermarked="true"'), false);
+
+    const watermarked = renderResumeHtml({ document: doc, templateKey: 'corporate-navy', watermarked: true });
+    assert.ok(watermarked.html.includes('cvb-watermark-layer'));
+    assert.ok(watermarked.html.includes('data-watermarked="true"'));
+    assert.ok(watermarked.html.includes('CV BUILDER KH'));
   });
 });

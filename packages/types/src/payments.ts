@@ -8,7 +8,7 @@ export type SubscriptionStatusValue = 'ACTIVE' | 'CANCELED' | 'EXPIRED' | 'PAST_
 
 export type InvoiceStatusValue = 'ISSUED' | 'PAID' | 'VOID';
 
-export type BillingPlanCode = 'pro-monthly' | 'pro-yearly';
+export type BillingPlanCode = 'pro-monthly' | 'pro-yearly' | 'starter-10';
 
 export interface BillingPlanSummary {
   planCode: BillingPlanCode;
@@ -16,6 +16,7 @@ export interface BillingPlanSummary {
   amountCents: number;
   currency: 'USD';
   interval: 'month' | 'year';
+  cvLimit?: number;
 }
 
 export interface CreateCheckoutRequest {
@@ -73,14 +74,26 @@ export interface SubscriptionSummary {
   planCode: string;
   status: SubscriptionStatusValue;
   provider: PaymentProviderValue;
+  cvLimit?: number;
+  cvUsed?: number;
+  cvRemaining?: number;
   currentPeriodStart: string;
   currentPeriodEnd: string;
   canceledAt: string | null;
 }
 
+export interface SubscriptionCvQuota {
+  limit: number;
+  used: number;
+  remaining: number;
+}
+
 export interface BillingEntitlementsResponse {
   hasActiveSubscription: boolean;
   activeSubscription: SubscriptionSummary | null;
+  cvQuota?: SubscriptionCvQuota | null;
+  exportPriceKhr?: number;
+  subscriptionPriceCents?: number;
   unlockedTemplateIds: string[];
   unlockedTemplateSlugs: string[];
   unlockedResumeIds: string[];

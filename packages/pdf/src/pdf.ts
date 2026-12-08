@@ -13,6 +13,7 @@ export interface RenderResumePdfInput {
   document: ResumeDocument;
   templateKey?: string | null;
   themeConfig?: PartialResumeThemeConfig | ResumeThemeConfig;
+  watermarked?: boolean;
 }
 
 export interface RenderedPdfResult {
@@ -73,6 +74,7 @@ export async function renderResumeToPdf(
     templateKey: input.templateKey,
     themeConfig: input.themeConfig,
     includeFontLinks: options.includeFontLinks ?? true,
+    watermarked: input.watermarked,
   });
 
   const buffer = await renderHtmlToPdf(rendered.fullHtml, options);

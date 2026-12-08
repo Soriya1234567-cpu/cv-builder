@@ -92,8 +92,9 @@ export class PaymentsController {
   async getPayment(
     @CurrentAuth() auth: AuthenticatedContext,
     @Param('id') id: string,
+    @Req() req: Request,
   ): Promise<{ payment: PaymentSummary }> {
-    return { payment: await this.paymentsService.getPaymentStatus(auth.user.id, id) };
+    return { payment: await this.paymentsService.getPaymentStatus(auth.user.id, id, getRequestMeta(req)) };
   }
 
   @Post(':id/sandbox-confirm')
